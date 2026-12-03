@@ -12,7 +12,7 @@
 - **AWS 奥克兰（ap-southeast-6）**放所有主数据：数据库、照片、日志、链路追踪。
 - **AWS 悉尼（ap-southeast-2）**只放加密的跨区域备份（第 8 节），并写进子处理方清单。
 - 法律上不要求数据留在新西兰（平台作为物业公司代理，按 Privacy Act s 11），这是商业上的选择，理由见 ADR-0007。
-- ap-southeast-6 是需要手动开通的区域。第 0 号基建 issue 要先开通，再用 `aws rds describe-db-engine-versions --engine postgres --region ap-southeast-6` 核实有 RDS PostgreSQL 17。没有的话，届时再决定改用 Aurora PostgreSQL 17（奥克兰可用）还是退回悉尼。
+- ap-southeast-6 是需要手动开通的区域。开发阶段只用本地和 Sandcastle 的 Postgres，用不到 AWS；到做基础设施 issue（第 12 节）时再开通区域，并用 `aws rds describe-db-engine-versions --engine postgres --region ap-southeast-6` 核实有 RDS PostgreSQL 17。没有的话，届时再决定改用 Aurora PostgreSQL 17（奥克兰可用）还是退回悉尼。
 - 奥克兰没有 App Runner、RDS Proxy、Multi-AZ DB 集群，设计里都不依赖它们。
 
 ## 2. 环境
@@ -116,7 +116,7 @@
 
 ## 12. 交给 P0 实施 issue 的事
 
-- 第 0 号基建 issue：开通 ap-southeast-6 并核实 PG17；修好 `Dockerfile`（tech-stack.md）。
-- 基础设施 issue：OpenTofu 模块（VPC、RDS、ECS、ALB、S3、KMS、Secrets Manager、跨区域备份）；GitHub Actions 流水线和 OIDC 角色；告警。
+- 第 0 号基建 issue：只修好 `Dockerfile`（tech-stack.md），不碰 AWS。
+- 基础设施 issue（上线前做）：开通 ap-southeast-6 并核实 PG17；OpenTofu 模块（VPC、RDS、ECS、ALB、S3、KMS、Secrets Manager、跨区域备份）；GitHub Actions 流水线和 OIDC 角色；告警。
 - 应用里的横切代码：OpenTelemetry 初始化、日志脱敏、信封加密工具、预签名上传/下载、照片的条件写入。
 - 上线前检查清单：完成恢复演练；子处理方清单写明 AWS 奥克兰和悉尼。
