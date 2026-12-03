@@ -138,7 +138,7 @@ magic link 不用密码，所以没有密码被盗或重复使用的问题。但
 | 供应商发票进 Palace | `v2PropertyDiaryInvoiceFileValidated`（金额、GST、供应商税号、发票图片） | ✅ 进入 Palace 信托账务，由物业公司付款 |
 | 证据、质检和终检报告 | `v2InsertExternalFile`、`v2InsertExternalURL`（写入物业日志） | ✅ |
 | 供应商档案 | `v2ViewAllDetailedSupplier` | ✅ 用来对齐双方的供应商编码 |
-| 增量同步 | 工单有修改时间；租约没有；Premium 有变更日志 | ⚠️ 租约只能全量拉取后比对 |
+| 增量同步 | 工单有修改时间；租约没有；Premium 的“变更日志”只覆盖归档和物业启用/停用，不是字段级 | ⚠️ 租约只能全量拉取后比对（见 `docs/research/palace-open-questions.md`） |
 
 ---
 
@@ -208,7 +208,7 @@ Palace 接口只提供**状态快照**，没有事件流。平台定时拉取，
 | 房源重新上架招租 | `PropertyDateAvailable`；`v2AvailableProperties` 列表 | ✅ |
 | 退租撤回（租客不搬了） | `v2PreviousAvailableProperty/{PropertyCode}` 的 `PropertyDateAvailableRemoved`、`...RemovedReason`（例：`Withdrawn / Tenant not vacating`） | ✅ 需按物业逐个查，只查有待执行订单的物业即可 |
 | 退租检查（终检） | Premium `InspectionHistory`：类型、日期 | ⚠️ 要付费，且没有结构化结果。**由平台承接（见第 7 节）** |
-| 实际搬离、租约结束、归档 | `TenancyDateEnded`、`TenancyStatus`、`TenancyArchived` | ✅ 精确的变更时间要看 Premium 变更日志 |
+| 实际搬离、租约结束、归档 | `TenancyDateEnded`、`TenancyStatus`、`TenancyArchived` | ✅ 变更时间只能靠全量比对时发现（Premium 变更日志不含字段级变化） |
 | 押金退还、钥匙归还、最终对账 | 无。押金在 Tenancy Services，Palace 只有 `TenancyBondNumber` | ❌ 钥匙归还由物业经理在平台确认 |
 | 下一任租约开始 | 同一物业新租约的 `TenancyDateStarted`、`TenancyCommencement` | ✅ 作为 Rent Ready 的完工截止日 |
 | 物业停止管理（业主自住、出售） | `PropertyStatus`、`PropertyInactiveReason` | ✅ 用于撤销或调整服务建议 |
