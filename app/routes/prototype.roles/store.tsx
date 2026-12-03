@@ -1,0 +1,507 @@
+// PROTOTYPE — throwaway. In-memory mock data + reducer for the role-portal prototype.
+// Nothing here is persisted; refresh resets everything.
+import { createContext, useContext, useReducer, type Dispatch, type ReactNode } from "react";
+import { enOf, type Txt } from "./i18n";
+
+export const TODAY = "2026-12-03";
+export const GST = 0.15;
+export const THIRD_PARTY_FEE = 0.12;
+export const LABOUR_RATE = 85; // 对客人工单价 / 小时
+export const LABOUR_COST = 45; // 自营人工成本 / 小时
+export const REWORK_COST = 40;
+export const PACKAGE_FEE = 57; // Rent Ready 协调与统一验收
+export const COORD_LABEL = "套餐协调与统一验收报告";
+
+// ---------- 主数据 ----------
+export type Category = "清洁" | "园艺" | "维修" | "摄影";
+
+export interface Sku {
+  id: string;
+  name: string;
+  category: Category;
+  price: number;
+  selfCost: number;
+  hours: number;
+  includes: string[];
+  excludes: string[];
+  checklist: string[];
+}
+
+export const SKUS: Record<string, Sku> = {
+  "CLN-2BR": {
+    id: "CLN-2BR", name: "两居室退租深度清洁", category: "清洁", price: 299, selfCost: 185, hours: 4,
+    includes: ["厨房台面及烤箱除油", "卫浴除垢", "全屋吸尘拖地", "窗户内侧及窗轨", "橱柜内部"],
+    excludes: ["地毯蒸汽清洗", "外墙及高处窗户", "霉菌处理"],
+    checklist: ["厨房/烤箱", "卫生间/淋浴", "全屋地面", "窗户内侧及窗轨", "橱柜内部", "垃圾清运"],
+  },
+  "CLN-3BR": {
+    id: "CLN-3BR", name: "三居室退租深度清洁", category: "清洁", price: 399, selfCost: 245, hours: 5.5,
+    includes: ["厨房台面及烤箱除油", "卫浴除垢（2间）", "全屋吸尘拖地", "窗户内侧及窗轨", "橱柜内部"],
+    excludes: ["地毯蒸汽清洗", "外墙及高处窗户", "霉菌处理"],
+    checklist: ["厨房/烤箱", "卫生间×2", "全屋地面", "窗户内侧及窗轨", "橱柜内部", "垃圾清运"],
+  },
+  LAWN: {
+    id: "LAWN", name: "草坪修剪及修边", category: "园艺", price: 55, selfCost: 30, hours: 1,
+    includes: ["前后院割草", "步道修边", "草屑清理"], excludes: ["绿篱修剪", "园艺垃圾外运"],
+    checklist: ["前院草坪", "后院草坪", "步道修边", "草屑清理"],
+  },
+  PHOTO: {
+    id: "PHOTO", name: "房源专业摄影", category: "摄影", price: 199, selfCost: 120, hours: 1.5,
+    includes: ["20 张精修照片", "平面图草图"], excludes: ["无人机航拍", "视频"],
+    checklist: ["客厅/餐厅", "厨房", "所有卧室", "卫浴", "外观"],
+  },
+  "MNT-CALL": {
+    id: "MNT-CALL", name: "维修上门评估", category: "维修", price: 89, selfCost: 55, hours: 1,
+    includes: ["上门诊断", "30 分钟内小修", "维修评估报告"], excludes: ["材料费", "持证电工/燃气工作"],
+    checklist: ["问题诊断", "照片记录", "小修完成或出具后续报价"],
+  },
+  GUTTER: {
+    id: "GUTTER", name: "屋檐排水槽清理（含落水管）", category: "维修", price: 340, selfCost: 190, hours: 3,
+    includes: ["单层排水槽清理", "落水管疏通", "检查报告"], excludes: ["二层以上需脚手架", "排水槽更换"],
+    checklist: ["排水槽清理", "落水管疏通", "冲水测试", "检查照片"],
+  },
+  REPAIR: {
+    id: "REPAIR", name: "维修工单（人工报价）", category: "维修", price: 0, selfCost: 0, hours: 2,
+    includes: ["按报价范围维修"], excludes: ["报价范围外的追加项目（需新报价版本）"],
+    checklist: ["确认故障点", "维修/更换部件", "功能测试", "现场清理"],
+  },
+};
+
+export interface Supplier {
+  id: string;
+  name: string;
+  worker: string;
+  selfOp: boolean;
+  categories: Category[];
+  areas: string[];
+  insuranceUntil: string;
+  credential?: string;
+  rating: number;
+  scores: { price: number; quality: number; availability: number; distance: number; ontime: number; expertise: number };
+}
+
+const CENTRAL = ["Mt Eden", "Epsom", "Sandringham", "Ponsonby", "Grey Lynn", "Takapuna"];
+
+export const SUPPLIERS: Supplier[] = [
+  { id: "S1", name: "自营清洁队", worker: "Mere Tane", selfOp: true, categories: ["清洁"], areas: ["Mt Eden", "Epsom", "Sandringham", "Grey Lynn", "Ponsonby"], insuranceUntil: "2027-06-30", rating: 4.8, scores: { price: 92, quality: 88, availability: 70, distance: 90, ontime: 96, expertise: 85 } },
+  { id: "S2", name: "Sparkle Clean Ltd", worker: "Priya Patel", selfOp: false, categories: ["清洁"], areas: ["Mt Eden", "Takapuna", "Ponsonby", "Epsom", "Sandringham"], insuranceUntil: "2027-02-15", rating: 4.5, scores: { price: 75, quality: 82, availability: 95, distance: 70, ontime: 88, expertise: 80 } },
+  { id: "S8", name: "North Shore Cleaners", worker: "Ben Hall", selfOp: false, categories: ["清洁"], areas: ["Takapuna", "Devonport"], insuranceUntil: "2027-04-01", rating: 4.6, scores: { price: 80, quality: 85, availability: 90, distance: 40, ontime: 90, expertise: 80 } },
+  { id: "S3", name: "GreenEdge Gardens", worker: "Tom Rangi", selfOp: false, categories: ["园艺"], areas: CENTRAL, insuranceUntil: "2027-03-01", rating: 4.7, scores: { price: 85, quality: 85, availability: 90, distance: 80, ontime: 92, expertise: 85 } },
+  { id: "S4", name: "自营维修 Ravi", worker: "Ravi Kumar", selfOp: true, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-08-01", credential: "通用维修（非持证电工/水管工）", rating: 4.6, scores: { price: 90, quality: 80, availability: 60, distance: 85, ontime: 90, expertise: 70 } },
+  { id: "S5", name: "FixIt Handyman", worker: "Jake Moore", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2026-11-30", rating: 4.2, scores: { price: 95, quality: 70, availability: 95, distance: 85, ontime: 75, expertise: 65 } },
+  { id: "S6", name: "Kiwi Plumbing", worker: "Sam Lee", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-05-20", credential: "持证水管工 (PGDB)", rating: 4.9, scores: { price: 68, quality: 92, availability: 80, distance: 75, ontime: 92, expertise: 96 } },
+  { id: "S7", name: "LensUp Photo", worker: "Ana Silva", selfOp: false, categories: ["摄影"], areas: CENTRAL, insuranceUntil: "2027-01-31", rating: 4.9, scores: { price: 80, quality: 92, availability: 75, distance: 85, ontime: 95, expertise: 90 } },
+];
+
+export const WEIGHTS = { price: 25, quality: 20, availability: 20, distance: 15, ontime: 10, expertise: 10 } as const;
+export const WEIGHT_LABEL: Record<keyof typeof WEIGHTS, string> = { price: "价格", quality: "质量", availability: "可用性", distance: "距离", ontime: "准时", expertise: "专业" };
+
+export interface Landlord { id: string; name: string; authorityLimit: number }
+export const LANDLORDS: Landlord[] = [
+  { id: "L1", name: "Sarah Chen", authorityLimit: 300 },
+  { id: "L2", name: "David Smith", authorityLimit: 500 },
+  { id: "L3", name: "Mei Lin", authorityLimit: 300 },
+];
+
+export interface Property {
+  id: string; address: string; suburb: string; bedrooms: 2 | 3; landlordId: string;
+  tenant: string; tenancyEnd?: string; lockbox: string; nextTrigger?: string;
+}
+export const PROPERTIES: Property[] = [
+  { id: "P1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 建议 Rent Ready" },
+  { id: "P2", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180" },
+  { id: "P3", address: "41 Lake Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L1", tenant: "Chen Wei", lockbox: "9034", nextTrigger: "巡检异常：排水槽" },
+  { id: "P4", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512" },
+  { id: "P5", address: "23 Richmond Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L2", tenant: "Olivia Brown", lockbox: "2209" },
+  { id: "P6", address: "9 Sandringham Road", suburb: "Sandringham", bedrooms: 3, landlordId: "L3", tenant: "（空置）", lockbox: "7765" },
+  { id: "P7", address: "3 Ash Street", suburb: "Grey Lynn", bedrooms: 2, landlordId: "L1", tenant: "Noah Williams", lockbox: "3321", nextTrigger: "Healthy Homes 合规复核 2027-01-15" },
+  { id: "P8", address: "18 Hurstmere Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L2", tenant: "Emma Taylor", tenancyEnd: "2027-01-31", lockbox: "6610", nextTrigger: "例行巡检 12-10" },
+];
+
+export const prop = (id: string) => PROPERTIES.find((p) => p.id === id)!;
+export const supplier = (id?: string) => SUPPLIERS.find((s) => s.id === id);
+export const landlordOf = (propertyId: string) => LANDLORDS.find((l) => l.id === prop(propertyId).landlordId)!;
+const landlordActor = (propertyId: string): Txt => [`业主 ${landlordOf(propertyId).name}`, `Landlord ${landlordOf(propertyId).name}`];
+
+// ---------- 交易数据 ----------
+export type WOStatus = "Unassigned" | "Assigned" | "Scheduled" | "InProgress" | "PendingQA" | "Rework" | "Completed";
+export type OrderStatus = "Demand" | "Quoted" | "PendingApproval" | "Approved" | "Rejected" | "Settled";
+export type Phase = Exclude<OrderStatus, "Approved"> | "Approved" | "Assigned" | "Scheduled" | "InProgress" | "PendingQA" | "Rework" | "Completed";
+
+export interface QuoteLine { label: Txt; amount: number; skuId?: string }
+export interface Quote {
+  version: number; lines: QuoteLine[]; subtotal: number; gst: number; total: number;
+  validUntil: string; createdBy: string; manual?: boolean; estCost?: number;
+}
+
+export interface WorkOrder {
+  id: string; skuId: string; label: Txt; amount: number; estCost: number;
+  status: WOStatus; supplierId?: string; slot?: string; dependsOn: string[];
+  checklist: { item: string; done: boolean }[];
+  photos: { before: number; after: number };
+  hours?: number; materials?: number; qaNote?: string; reworks: number;
+  overrideReason?: string; accessConfirmed?: boolean; onTime?: boolean;
+}
+
+export type Source = "Palace 退租事件" | "租客报修" | "巡检异常" | "人工创建";
+
+export interface Order {
+  id: string; propertyId: string; source: Source; title: Txt; description: string;
+  urgent: boolean; status: OrderStatus; createdAt: string;
+  suggestion?: { agent: string; text: string; skuIds: string[]; packageFee?: boolean };
+  triage?: { category: Txt; risk: string; missing: string[] };
+  needsManualQuote?: boolean;
+  quote?: Quote; workOrders: WorkOrder[]; rejectReason?: string; invoice?: Txt;
+}
+
+export interface LogEntry { t: string; actor: Txt; text: Txt; orderId?: string }
+
+export interface State { orders: Order[]; log: LogEntry[]; clock: number; seq: number }
+
+// ---------- 派生 ----------
+const PRE: OrderStatus[] = ["Demand", "Quoted", "PendingApproval", "Rejected", "Settled"];
+
+export function orderPhase(o: Order): Phase {
+  if (PRE.includes(o.status)) return o.status as Phase;
+  const s = o.workOrders.map((w) => w.status);
+  if (s.length && s.every((x) => x === "Completed")) return "Completed";
+  if (s.includes("Rework")) return "Rework";
+  if (s.includes("PendingQA")) return "PendingQA";
+  if (s.includes("InProgress")) return "InProgress";
+  if (s.includes("Unassigned")) return "Approved";
+  if (s.includes("Assigned")) return "Assigned";
+  if (s.includes("Scheduled")) return "Scheduled";
+  return "Approved";
+}
+
+export const PHASE_RANK: Record<Phase, number> = {
+  Demand: 0, Quoted: 1, PendingApproval: 2, Rejected: 2, Approved: 3, Assigned: 4, Scheduled: 5,
+  InProgress: 6, Rework: 6, PendingQA: 7, Completed: 8, Settled: 9,
+};
+
+export function makeQuote(lines: QuoteLine[], createdBy: string, version = 1, extra: Partial<Quote> = {}): Quote {
+  const subtotal = lines.reduce((a, l) => a + l.amount, 0);
+  const gst = Math.round(subtotal * GST * 100) / 100;
+  return { version, lines, subtotal, gst, total: subtotal + gst, validUntil: "2026-12-17", createdBy, ...extra };
+}
+
+export function rentReadySkus(bedrooms: 2 | 3) {
+  return [bedrooms === 3 ? "CLN-3BR" : "CLN-2BR", "LAWN", "MNT-CALL", "PHOTO"];
+}
+
+export function depsMet(o: Order, w: WorkOrder) {
+  return w.dependsOn.every((d) => o.workOrders.find((x) => x.id === d)?.status === "Completed");
+}
+
+export function candidateRanking(o: Order, w: WorkOrder) {
+  const sku = SKUS[w.skuId];
+  const p = prop(o.propertyId);
+  return SUPPLIERS.filter((s) => s.categories.includes(sku.category))
+    .map((s) => {
+      const excluded: Txt[] = [];
+      if (s.insuranceUntil < TODAY) excluded.push([`公共责任险已于 ${s.insuranceUntil} 过期`, `Public liability insurance expired ${s.insuranceUntil}`]);
+      if (!s.areas.includes(p.suburb)) excluded.push([`服务区域不含 ${p.suburb}`, `Does not cover ${p.suburb}`]);
+      const score = Math.round(
+        (Object.keys(WEIGHTS) as (keyof typeof WEIGHTS)[]).reduce((a, k) => a + (s.scores[k] * WEIGHTS[k]) / 100, 0),
+      );
+      return { s, excluded, score };
+    })
+    .sort((a, b) => (a.excluded.length - b.excluded.length) || b.score - a.score);
+}
+
+/** 单个工单的经营口径：自营看毛利，第三方看平台服务费 */
+export function woEconomics(w: WorkOrder) {
+  const sup = supplier(w.supplierId);
+  const selfOp = !!sup?.selfOp;
+  const reworkCost = w.reworks * REWORK_COST;
+  if (selfOp) {
+    const cost = w.estCost + reworkCost;
+    return { selfOp, revenue: w.amount, cost, fee: 0, payable: 0, contribution: w.amount - cost };
+  }
+  const fee = Math.round(w.amount * THIRD_PARTY_FEE * 100) / 100;
+  return { selfOp, revenue: fee, cost: reworkCost, fee, payable: w.amount - fee, contribution: fee - reworkCost };
+}
+
+export function orderEconomics(o: Order) {
+  const gmv = o.quote?.subtotal ?? 0;
+  const coord = o.quote?.lines.filter((l) => l.label === COORD_LABEL).reduce((a, l) => a + l.amount, 0) ?? 0;
+  const parts = o.workOrders.map(woEconomics);
+  const selfRevenue = parts.filter((p) => p.selfOp).reduce((a, p) => a + p.revenue, 0) + coord;
+  const fee = parts.reduce((a, p) => a + p.fee, 0);
+  const cost = parts.reduce((a, p) => a + p.cost, 0);
+  const payable = parts.reduce((a, p) => a + p.payable, 0);
+  const contribution = parts.reduce((a, p) => a + p.contribution, 0) + coord;
+  return { gmv, selfRevenue, fee, cost, payable, contribution };
+}
+
+// ---------- 种子数据 ----------
+function wo(orderId: string, n: number, skuId: string, patch: Partial<WorkOrder> = {}): WorkOrder {
+  const sku = SKUS[skuId];
+  return {
+    id: `${orderId}-${n}`, skuId, label: sku.name, amount: sku.price, estCost: sku.selfCost,
+    status: "Unassigned", dependsOn: [], reworks: 0, photos: { before: 0, after: 0 },
+    checklist: sku.checklist.map((item) => ({ item, done: false })), ...patch,
+  };
+}
+const allDone = (skuId: string) => SKUS[skuId].checklist.map((item) => ({ item, done: true }));
+
+function seed(): State {
+  const rr = rentReadySkus(3);
+  const repairQuote = makeQuote(
+    [{ label: "维修上门评估", amount: 89 }, { label: ["人工 1.5 小时 × $85", "Labour 1.5 h × $85"], amount: 127.5 }, { label: "材料：水龙头阀芯", amount: 38 }],
+    "平台运营", 1, { manual: true, estCost: 55 + 68 + 38 },
+  );
+  const orders: Order[] = [
+    {
+      id: "O-1001", propertyId: "P1", source: "Palace 退租事件", createdAt: "12-03 08:12", urgent: false, status: "Demand",
+      title: "租客 12-20 退租，需要 Rent Ready", description: "Palace 同步：租约 TEN-55821 结束日 2026-12-20，租客已提交退租通知。",
+      suggestion: { agent: "Demand Agent", skuIds: rr, packageFee: true, text: "三居室退租，建议 Rent Ready 套餐：深度清洁 + 草坪 + 维修评估 + 摄影（摄影排在清洁和草坪之后）。预计 12-21~12-23 完成，可在 12-24 前上架。" },
+      workOrders: [],
+    },
+    {
+      id: "O-1002", propertyId: "P3", source: "巡检异常", createdAt: "12-02 15:40", urgent: false, status: "PendingApproval",
+      title: "排水槽堵塞，外墙有溢水痕迹", description: "11-28 例行巡检记录：后侧排水槽积叶，落水管下方外墙有水渍。附 3 张巡检照片。",
+      quote: makeQuote([{ label: SKUS.GUTTER.name, amount: 340, skuId: "GUTTER" }], "物业经理 Lisa Park"),
+      workOrders: [],
+    },
+    {
+      id: "O-1003", propertyId: "P4", source: "人工创建", createdAt: "12-01 10:05", urgent: false, status: "Approved",
+      title: "空置房清洁 + 草坪", description: "新租客 12-06 入住前清洁。",
+      quote: makeQuote([{ label: SKUS["CLN-2BR"].name, amount: 299, skuId: "CLN-2BR" }, { label: SKUS.LAWN.name, amount: 55, skuId: "LAWN" }], "物业经理 Lisa Park"),
+      workOrders: [
+        wo("O-1003", 1, "CLN-2BR", { status: "Scheduled", supplierId: "S1", slot: "12-03 13:00", accessConfirmed: true }),
+        wo("O-1003", 2, "LAWN", { status: "Assigned", supplierId: "S3", slot: "12-04 09:00", accessConfirmed: true }),
+      ],
+    },
+    {
+      id: "O-1004", propertyId: "P5", source: "租客报修", createdAt: "12-02 19:22", urgent: false, status: "Approved",
+      title: "热水器偶尔不出热水", description: "租客反馈：早上热水正常，晚上洗澡时经常变凉。",
+      triage: { category: "维修 / 热水", risk: "中：非紧急，但影响居住", missing: [] },
+      quote: makeQuote([{ label: SKUS["MNT-CALL"].name, amount: 89, skuId: "MNT-CALL" }], "物业经理 Lisa Park"),
+      workOrders: [wo("O-1004", 1, "MNT-CALL")],
+    },
+    {
+      id: "O-1005", propertyId: "P6", source: "Palace 退租事件", createdAt: "11-29 09:00", urgent: false, status: "Approved",
+      title: "退租清洁", description: "租客 11-30 退租。",
+      quote: makeQuote([{ label: SKUS["CLN-3BR"].name, amount: 399, skuId: "CLN-3BR" }], "物业经理 Lisa Park"),
+      workOrders: [
+        wo("O-1005", 1, "CLN-3BR", { status: "PendingQA", supplierId: "S2", slot: "12-02 09:00", checklist: allDone("CLN-3BR"), photos: { before: 4, after: 2 }, hours: 7.2, materials: 0, onTime: true }),
+      ],
+    },
+    {
+      id: "O-1006", propertyId: "P2", source: "租客报修", createdAt: "11-24 08:30", urgent: false, status: "Approved",
+      title: "厨房水龙头漏水", description: "龙头关闭后仍滴水，水槽下柜有积水。",
+      triage: { category: "维修 / 水管", risk: "中：持续漏水可能造成柜体损坏", missing: [] },
+      quote: repairQuote,
+      workOrders: [
+        { ...wo("O-1006", 1, "REPAIR", { status: "Completed", supplierId: "S6", slot: "11-26 10:00", checklist: allDone("REPAIR"), photos: { before: 2, after: 2 }, hours: 1.5, materials: 38, accessConfirmed: true, onTime: true }), label: "厨房水龙头漏水维修", amount: repairQuote.subtotal, estCost: repairQuote.estCost! },
+      ],
+    },
+  ];
+  return {
+    orders, clock: 0, seq: 1007,
+    log: [
+      { t: "12-03 08:12", actor: "Palace Connector", text: ["同步到 P1 退租事件，Demand Agent 生成套餐建议", "Synced P1 move-out event; Demand Agent drafted a package suggestion"], orderId: "O-1001" },
+      { t: "12-02 15:40", actor: "物业经理 Lisa Park", text: ["O-1002 报价 $340 超出业主授权额度 $300，已提交业主审批", "O-1002 quote $340 exceeds landlord authority $300; sent for landlord approval"], orderId: "O-1002" },
+    ],
+  };
+}
+
+// ---------- 历史订单（仅供财务看板） ----------
+export interface HistoryRow { id: string; date: string; suburb: string; item: string; gmv: number; selfOp: boolean; cost: number; fee: number; contribution: number; onTime: boolean; firstPass: boolean }
+export const HISTORY: HistoryRow[] = (() => {
+  const items = [["CLN-2BR", 299], ["CLN-3BR", 399], ["LAWN", 55], ["PHOTO", 199], ["MNT-CALL", 89], ["Rent Ready", 799]] as const;
+  const subs = ["Mt Eden", "Epsom", "Ponsonby", "Grey Lynn", "Sandringham", "Takapuna"];
+  const rows: HistoryRow[] = [];
+  let r = 7;
+  const rnd = () => ((r = (r * 9301 + 49297) % 233280) / 233280);
+  for (let i = 0; i < 31; i++) {
+    const [item, gmv] = items[Math.floor(rnd() * items.length)];
+    const selfOp = rnd() < 0.42;
+    const firstPass = rnd() < 0.94;
+    const cost = selfOp ? Math.round(gmv * (0.6 + rnd() * 0.15)) + (firstPass ? 0 : REWORK_COST) : firstPass ? 0 : REWORK_COST;
+    const fee = selfOp ? 0 : Math.round(gmv * THIRD_PARTY_FEE * 100) / 100;
+    const contribution = selfOp ? gmv - cost : fee - cost;
+    rows.push({ id: `H-${900 + i}`, date: `11-${String(1 + Math.floor(i * 0.9)).padStart(2, "0")}`, suburb: subs[i % subs.length], item: item === "Rent Ready" ? "Rent Ready 套餐" : SKUS[item].name, gmv, selfOp, cost, fee, contribution, onTime: rnd() < 0.95, firstPass });
+  }
+  return rows;
+})();
+
+// ---------- Reducer ----------
+export type Action =
+  | { type: "SUBMIT_REPAIR"; propertyId: string; title: readonly [string, string]; description: string; urgent: boolean; category: string; photos: number }
+  | { type: "CREATE_QUOTE"; orderId: string }
+  | { type: "MANUAL_QUOTE"; orderId: string; hours: number; materials: number }
+  | { type: "SEND_APPROVAL"; orderId: string }
+  | { type: "MANAGER_APPROVE"; orderId: string }
+  | { type: "LANDLORD_APPROVE"; orderId: string }
+  | { type: "LANDLORD_REJECT"; orderId: string; reason: string }
+  | { type: "ASSIGN"; orderId: string; woId: string; supplierId: string; slot: string; overrideReason?: string }
+  | { type: "TENANT_CONFIRM"; orderId: string; woId: string }
+  | { type: "WORKER_ACCEPT"; orderId: string; woId: string }
+  | { type: "WORKER_START"; orderId: string; woId: string }
+  | { type: "TOGGLE_CHECK"; orderId: string; woId: string; idx: number }
+  | { type: "ADD_PHOTO"; orderId: string; woId: string; kind: "before" | "after" }
+  | { type: "SET_LOG"; orderId: string; woId: string; hours?: number; materials?: number }
+  | { type: "WORKER_SUBMIT"; orderId: string; woId: string }
+  | { type: "QA_PASS"; orderId: string; woId: string }
+  | { type: "QA_FAIL"; orderId: string; woId: string; reason: string }
+  | { type: "SETTLE"; orderId: string }
+  | { type: "RESET" };
+
+function stamp(clock: number) {
+  const m = 9 * 60 + clock;
+  return `12-03 ${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+}
+
+function reducer(state: State, a: Action): State {
+  if (a.type === "RESET") return seed();
+  const s: State = structuredClone(state);
+  s.clock += 7;
+  const log = (actor: Txt, text: Txt, orderId?: string) => s.log.unshift({ t: stamp(s.clock), actor, text, orderId });
+  const o = "orderId" in a ? s.orders.find((x) => x.id === a.orderId) : undefined;
+  const w = o && "woId" in a ? o.workOrders.find((x) => x.id === a.woId) : undefined;
+
+  switch (a.type) {
+    case "SUBMIT_REPAIR": {
+      const id = `O-${s.seq++}`;
+      const safety = /电|燃气/.test(a.category);
+      s.orders.unshift({
+        id, propertyId: a.propertyId, source: "租客报修", createdAt: stamp(s.clock), urgent: a.urgent || safety,
+        status: "Demand", title: a.title, description: a.description, needsManualQuote: true, workOrders: [],
+        triage: {
+          category: [`维修 / ${a.category}`, `Repair / ${enOf(a.category)}`],
+          risk: safety ? "高：涉及电/燃气安全，已人工升级" : a.urgent ? "高：租客标记紧急" : "中：非紧急",
+          missing: a.photos === 0 ? ["请补充故障位置照片"] : [],
+        },
+      });
+      log("租客", [`提交报修「${a.title[0]}」，Triage Agent 完成分类`, `Submitted repair "${a.title[1]}"; Triage Agent classified it`], id);
+      break;
+    }
+    case "CREATE_QUOTE": {
+      if (!o?.suggestion) break;
+      const lines: QuoteLine[] = o.suggestion.skuIds.map((k) => ({ label: SKUS[k].name, amount: SKUS[k].price, skuId: k }));
+      if (o.suggestion.packageFee) lines.push({ label: COORD_LABEL, amount: PACKAGE_FEE });
+      o.quote = makeQuote(lines, "物业经理 Lisa Park");
+      o.status = "Quoted";
+      log("物业经理", ["按建议生成报价 v1（标准 SKU 锁定价格版本）", "Generated quote v1 from suggestion (standard SKUs, price version locked)"], o.id);
+      break;
+    }
+    case "MANUAL_QUOTE": {
+      if (!o) break;
+      const labour = Math.round(a.hours * LABOUR_RATE * 100) / 100;
+      o.quote = makeQuote(
+        [{ label: "维修上门评估", amount: 89 }, { label: [`人工 ${a.hours} 小时 × $${LABOUR_RATE}`, `Labour ${a.hours} h × $${LABOUR_RATE}`] as const, amount: labour }, ...(a.materials ? [{ label: "材料（预估）", amount: a.materials }] : [])],
+        "平台运营", (o.quote?.version ?? 0) + 1,
+        { manual: true, estCost: 55 + a.hours * LABOUR_COST + a.materials },
+      );
+      o.status = "Quoted";
+      log("平台运营", [`人工报价 v${o.quote.version}：${o.quote.subtotal} NZD（不含 GST）`, `Manual quote v${o.quote.version}: ${o.quote.subtotal} NZD (excl. GST)`], o.id);
+      break;
+    }
+    case "SEND_APPROVAL":
+      if (!o) break;
+      o.status = "PendingApproval";
+      log("物业经理", [`超出业主授权额度，提交业主 ${landlordOf(o.propertyId).name} 审批`, `Over landlord authority; sent to ${landlordOf(o.propertyId).name} for approval`], o.id);
+      break;
+    case "MANAGER_APPROVE":
+    case "LANDLORD_APPROVE": {
+      if (!o?.quote) break;
+      o.status = "Approved";
+      const q = o.quote;
+      if (q.manual) {
+        o.workOrders = [{ ...wo(o.id, 1, "REPAIR"), label: o.title, amount: q.subtotal, estCost: q.estCost ?? 0 }];
+      } else {
+        o.workOrders = q.lines.filter((l) => l.skuId).map((l, i) => wo(o.id, i + 1, l.skuId!, { amount: l.amount }));
+        const photo = o.workOrders.find((x) => x.skuId === "PHOTO");
+        if (photo) photo.dependsOn = o.workOrders.filter((x) => ["清洁", "园艺"].includes(SKUS[x.skuId].category)).map((x) => x.id);
+      }
+      log(a.type === "MANAGER_APPROVE" ? "物业经理" : landlordActor(o.propertyId), [`批准报价 v${q.version}，拆分为 ${o.workOrders.length} 个工单`, `Approved quote v${q.version}; split into ${o.workOrders.length} work orders`], o.id);
+      break;
+    }
+    case "LANDLORD_REJECT":
+      if (!o) break;
+      o.status = "Rejected";
+      o.rejectReason = a.reason;
+      log(landlordActor(o.propertyId), [`拒绝报价：${a.reason}`, `Rejected quote: ${enOf(a.reason)}`], o.id);
+      break;
+    case "ASSIGN":
+      if (!w) break;
+      w.supplierId = a.supplierId;
+      w.slot = a.slot;
+      w.status = "Assigned";
+      w.overrideReason = a.overrideReason;
+      log("平台调度", [`${w.id} 指派给 ${supplier(a.supplierId)!.name}（${a.slot}）${a.overrideReason ? `，人工覆盖推荐：${a.overrideReason}` : ""}`, `${w.id} assigned to ${enOf(supplier(a.supplierId)!.name)} (${a.slot})${a.overrideReason ? `; overrode recommendation: ${enOf(a.overrideReason)}` : ""}`], o!.id);
+      break;
+    case "TENANT_CONFIRM":
+      if (!w) break;
+      w.accessConfirmed = true;
+      log("租客", [`确认 ${w.slot} 可进入`, `Confirmed access for ${w.slot}`], o!.id);
+      break;
+    case "WORKER_ACCEPT":
+      if (!w) break;
+      w.status = "Scheduled";
+      log(supplier(w.supplierId)!.name, [`接单并确认时间 ${w.slot}`, `Accepted job, time confirmed ${w.slot}`], o!.id);
+      break;
+    case "WORKER_START":
+      if (!w) break;
+      if (w.status === "Rework") w.checklist = w.checklist.map((c) => ({ ...c, done: false }));
+      w.status = "InProgress";
+      log(supplier(w.supplierId)!.name, [`开工 ${w.id}（门禁信息临时授权）`, `Started ${w.id} (temporary access granted)`], o!.id);
+      break;
+    case "TOGGLE_CHECK":
+      if (w) w.checklist[a.idx].done = !w.checklist[a.idx].done;
+      s.clock -= 7;
+      break;
+    case "ADD_PHOTO":
+      if (w) w.photos[a.kind]++;
+      s.clock -= 7;
+      break;
+    case "SET_LOG":
+      if (w) {
+        if (a.hours !== undefined) w.hours = a.hours;
+        if (a.materials !== undefined) w.materials = a.materials;
+      }
+      s.clock -= 7;
+      break;
+    case "WORKER_SUBMIT":
+      if (!w) break;
+      w.status = "PendingQA";
+      w.onTime = w.onTime ?? true;
+      log(supplier(w.supplierId)!.name, [`提交 ${w.id} 证据：前 ${w.photos.before} / 后 ${w.photos.after} 张照片，${w.hours ?? "-"} 小时`, `Submitted ${w.id} evidence: ${w.photos.before} before / ${w.photos.after} after photos, ${w.hours ?? "-"} h`], o!.id);
+      break;
+    case "QA_PASS":
+      if (!w) break;
+      w.status = "Completed";
+      log("平台质检", [`${w.id} 验收通过`, `${w.id} passed QA`], o!.id);
+      break;
+    case "QA_FAIL":
+      if (!w) break;
+      w.status = "Rework";
+      w.reworks++;
+      w.qaNote = a.reason;
+      log("平台质检", [`${w.id} 拒收：${a.reason}，生成返工（成本计入原单）`, `${w.id} rejected: ${enOf(a.reason)}; rework created (cost charged to original order)`], o!.id);
+      break;
+    case "SETTLE":
+      if (!o) break;
+      o.status = "Settled";
+      const inv = `INV-${o.id.slice(2)}`;
+      o.invoice = [`${inv}（Xero 草稿）`, `${inv} (Xero draft)`];
+      log("财务", [`生成发票草稿 ${inv}，供应商账单已对账`, `Draft invoice ${inv} created; supplier bills reconciled`], o.id);
+      break;
+  }
+  return s;
+}
+
+const Ctx = createContext<{ state: State; dispatch: Dispatch<Action> } | null>(null);
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [state, dispatch] = useReducer(reducer, undefined, seed);
+  return <Ctx.Provider value={{ state, dispatch }}>{children}</Ctx.Provider>;
+}
+
+export function useStore() {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useStore outside StoreProvider");
+  return v;
+}
