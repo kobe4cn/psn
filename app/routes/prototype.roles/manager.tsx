@@ -1,14 +1,14 @@
 // PROTOTYPE — 物业经理：手机网页为主（D3），另保留桌面版用于批量处理。需求收件箱、套餐报价、授权审批、物业组合。
 import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
-import { SKUS, MANAGERS, PROPERTIES, agencyById, agencyOfOrder, landlordOf, orderPhase, prop, useStore, type Order, type State } from "./store";
+import { SKUS, MANAGERS, PROPERTIES, AUTHORITY_SOURCE, authorityOf, agencyById, agencyOfOrder, landlordOf, orderPhase, prop, useStore, type Order, type State } from "./store";
 import { Icon } from "./icons";
 import { InspectionPanel, needsInspectionAction } from "./inspection";
 import { AiCard, AppBar, DeviceStage, DeviceToggle, MobileApp, PhoneFrame, Avatar, Badge, Btn, Card, Empty, Notice, PageHeader, PhaseBadge, QuoteTable, SourceBadge, Stat, TABLE, TD, TH, THEAD, TR, WOBadge, Workspace, nzd, type NavItem } from "./ui";
 
 type Tab = "inbox" | "portfolio" | "orders";
 
-/** 物业经理只看到自己公司的数据（多租户隔离） */
+/** 物业经理只看到自己公司的数据（按物业公司隔离） */
 type Me = { name: string; agencyId: string; agency: string };
 function scoped(state: State, me: Me) {
   const orders = state.orders.filter((o) => agencyOfOrder(o) === me.agencyId);
@@ -94,7 +94,7 @@ function ManagerMobile({ me }: { me: Me }) {
             return (
               <li key={p.id} className="px-4 py-3">
                 <div className="flex items-start justify-between gap-2">
-                  <div><div className="font-medium text-slate-900">{p.address}</div><div className="text-xs text-slate-500">{p.suburb} · {t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)} · {l.name} ≤ {nzd(l.authorityLimit)}</div></div>
+                  <div><div className="font-medium text-slate-900">{p.address}</div><div className="text-xs text-slate-500">{p.suburb} · {t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)} · {l.name} ≤ {nzd(authorityOf(p.id).amount)}</div></div>
                 </div>
                 <div className="mt-1 text-xs text-slate-500">{tx(p.tenant)}{p.tenancyEnd && <> · {t("租约至", "Lease ends")} {p.tenancyEnd}</>}</div>
                 {p.nextTrigger && <div className="mt-1.5"><Badge tone="amber">{tx(p.nextTrigger)}</Badge></div>}
@@ -153,7 +153,7 @@ function ManagerDesktop({ toggle, me }: { toggle: ReactNode; me: Me }) {
           <div className="mb-2 flex items-center gap-2"><Avatar name={me.name} className="h-7 w-7 text-[11px]" /><div><div className="font-medium text-slate-700">{me.name}</div><div>{t("物业经理", "Property manager")}</div></div></div>
           <div className="space-y-1">
             <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t(`Palace 已同步 ${agencyById(all, me.agencyId).integrations.palace.lastSync?.slice(6) ?? "—"}`, `Palace synced ${agencyById(all, me.agencyId).integrations.palace.lastSync?.slice(6) ?? "—"}`)}</div>
-            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("租客报修 PWA", "Tenant repair PWA")}</div>
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("租客报修 PWA", "Renter repair PWA")}</div>
             <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("巡检记录", "Inspection records")}</div>
           </div>
         </>
@@ -169,7 +169,7 @@ function ManagerDesktop({ toggle, me }: { toggle: ReactNode; me: Me }) {
 
       {tab === "inbox" && (
         <>
-          <PageHeader title={t("需求收件箱", "Demand inbox")} desc={t("Palace 事件、租客报修和巡检异常汇总到这里，按 AI 建议报价，额度内直接批准。", "Palace events, tenant repairs and inspection issues land here. Quote from the AI suggestion and approve within your limit.")} />
+          <PageHeader title={t("需求收件箱", "Demand inbox")} desc={t("Palace 事件、租客报修和巡检异常汇总到这里，按 AI 建议报价，额度内直接批准。", "Palace events, renter repairs and inspection issues land here. Quote from the AI suggestion and approve within your limit.")} />
           <div className="space-y-4">
             {inspectTodo.map((o) => <InspectionPanel key={o.id} o={o} />)}
             {inbox.length === 0 && inspectTodo.length === 0 && <Empty text={t("全部处理完了", "All clear")} />}
@@ -184,7 +184,7 @@ function ManagerDesktop({ toggle, me }: { toggle: ReactNode; me: Me }) {
           <Card flush>
             <table className={TABLE}>
               <thead className={THEAD}>
-                <tr><th className={TH}>{t("物业", "Property")}</th><th className={TH}>{t("户型", "Beds")}</th><th className={TH}>{t("业主 / 授权额度", "Landlord / authority")}</th><th className={TH}>{t("租客", "Tenant")}</th><th className={TH}>{t("即将触发", "Upcoming trigger")}</th><th className={`${TH} text-right`}>{t("进行中", "Open")}</th></tr>
+                <tr><th className={TH}>{t("物业", "Property")}</th><th className={TH}>{t("户型", "Beds")}</th><th className={TH}>{t("业主 / 授权额度", "Landlord / authority")}</th><th className={TH}>{t("租客", "Renter")}</th><th className={TH}>{t("即将触发", "Upcoming trigger")}</th><th className={`${TH} text-right`}>{t("进行中", "Open")}</th></tr>
               </thead>
               <tbody>
                 {PROPS.map((p) => {
@@ -194,7 +194,7 @@ function ManagerDesktop({ toggle, me }: { toggle: ReactNode; me: Me }) {
                     <tr key={p.id} className={TR}>
                       <td className={TD}><div className="font-medium text-slate-900">{p.address}</div><div className="text-xs text-slate-500">{p.suburb}</div></td>
                       <td className={TD}>{t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)}</td>
-                      <td className={TD}>{l.name} <div className="text-xs text-slate-500">≤ {nzd(l.authorityLimit)}</div></td>
+                      <td className={TD}>{l.name} <div className="text-xs text-slate-500">≤ {nzd(authorityOf(p.id).amount)} · {tx(AUTHORITY_SOURCE[authorityOf(p.id).source])}</div></td>
                       <td className={TD}>{tx(p.tenant)}{p.tenancyEnd && <div className="text-xs text-slate-500">{t("租约至", "Lease ends")} {p.tenancyEnd}</div>}</td>
                       <td className={TD}>{p.nextTrigger ? <Badge tone="amber">{tx(p.nextTrigger)}</Badge> : <span className="text-xs text-slate-400">—</span>}</td>
                       <td className={`${TD} text-right tabular-nums`}>{n || "—"}</td>
@@ -239,7 +239,8 @@ function InboxCard({ o, dispatch, mobile }: { o: Order; dispatch: ReturnType<typ
   const { t, tx, sx } = useT();
   const p = prop(o.propertyId);
   const l = landlordOf(o.propertyId);
-  const within = o.quote && (o.quote.subtotal <= l.authorityLimit || o.urgent);
+  const lim = authorityOf(o.propertyId);
+  const within = o.quote && (o.quote.subtotal <= lim.amount || o.urgent);
   return (
     <div className={`rounded-xl border bg-white ${mobile ? "p-3.5" : "p-5"} shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${o.urgent ? "border-rose-300 ring-4 ring-rose-50" : "border-slate-200"}`}>
       <div className="flex items-start justify-between gap-4">
@@ -283,8 +284,8 @@ function InboxCard({ o, dispatch, mobile }: { o: Order; dispatch: ReturnType<typ
         <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
           <span className="flex-1">
             {t(
-              <>审批规则：业主 <b>{l.name}</b> 授权你自动审批 ≤ {nzd(l.authorityLimit)}（不含 GST）。本单 {nzd(o.quote.subtotal)}</>,
-              <>Approval rule: landlord <b>{l.name}</b> lets you auto-approve up to {nzd(l.authorityLimit)} (excl. GST). This order is {nzd(o.quote.subtotal)}</>,
+              <>审批规则：这套物业的授权额度 ≤ {nzd(lim.amount)}（不含 GST，{tx(AUTHORITY_SOURCE[lim.source])}），业主 <b>{l.name}</b>。本单 {nzd(o.quote.subtotal)}</>,
+              <>Approval rule: this property's authority is up to {nzd(lim.amount)} (excl. GST, {tx(AUTHORITY_SOURCE[lim.source])}), landlord <b>{l.name}</b>. This order is {nzd(o.quote.subtotal)}</>,
             )}
             {within
               ? <b className="text-emerald-700"> → {o.urgent ? t("紧急，你可直接批准", "urgent, you can approve directly") : t("在额度内，你可直接批准", "within your limit, you can approve directly")}</b>

@@ -9,7 +9,7 @@ type B = readonly [string, string];
 
 export const ROLE_CARDS: { key: string; icon: IconName; name: B; device: B; who: B; pain: B; value: B; can: B[] }[] = [
   {
-    key: "tenant", icon: "home", name: ["租客", "Tenant"], device: ["手机 PWA / 短信链接", "Mobile PWA / SMS link"],
+    key: "tenant", icon: "home", name: ["租客", "Renter"], device: ["手机 PWA / 短信链接", "Mobile PWA / SMS link"],
     who: ["租住房屋的人。是服务的协同参与者，默认不付费。", "Lives in the property. Takes part in the service but normally doesn't pay."],
     pain: ["报修打电话没人接、不知道进度、师傅突然上门。", "Repair calls go unanswered, no idea of progress, tradespeople turn up unannounced."],
     value: ["拍照报修 → 自动分类 → 看到上门时间并确认进入，全程透明。", "Photo report → auto-triage → see and confirm the visit time. Fully transparent."],
@@ -52,20 +52,20 @@ export const ROLE_CARDS: { key: string; icon: IconName; name: B; device: B; who:
   },
   {
     key: "admin", icon: "settings", name: ["平台后台", "Platform admin"], device: ["桌面", "Desktop"],
-    who: ["平台管理员，负责接入和管理物业公司（租户）。", "Platform admins who onboard and manage agencies (tenants)."],
-    pain: ["每家物业公司的 Palace、Trade Me 账号不同；经理、业主、租客必须按公司隔离。", "Every agency has its own Palace and Trade Me accounts; managers, owners and tenants must be kept apart by agency."],
+    who: ["平台管理员，负责接入和管理物业公司。", "Platform admins who onboard and manage agencies."],
+    pain: ["每家物业公司的 Palace、Trade Me 账号不同；经理、业主、租客必须按公司隔离。", "Every agency has its own Palace and Trade Me accounts; managers, owners and renters must be kept apart by agency."],
     value: ["一处管理所有物业公司：各自的凭证、成员、策略和品牌，接入有清单，隔离可审计。", "One place for every agency: own credentials, members, policies and brand, a go-live checklist and auditable isolation."],
-    can: [["物业公司列表与接入清单", "Agency list & onboarding checklist"], ["按公司管理 Palace / Trade Me 凭证", "Per-agency Palace / Trade Me credentials"], ["成员、业主、租客", "Members, owners, tenants"], ["审批策略与品牌", "Approval policy & brand"], ["隔离规则与审计日志", "Isolation rules & audit log"]],
+    can: [["物业公司列表与接入清单", "Agency list & onboarding checklist"], ["数据来源（Palace 或手工）与凭证", "Data source (Palace or manual) & credentials"], ["自带服务商与访问记录", "Agency suppliers & access records"], ["成员、业主、租客", "Members, owners, renters"], ["审批策略与品牌", "Approval policy & brand"], ["隔离规则与审计日志", "Isolation rules & audit log"]],
   },
 ];
 
 const FLOW: { phase: Phase; who: B; note: B }[] = [
-  { phase: "Demand", who: ["Palace / 租客 / 巡检", "Palace / tenant / inspection"], note: ["事件或报修生成需求", "Event or request creates demand"] },
+  { phase: "Demand", who: ["Palace / 租客 / 巡检", "Palace / renter / inspection"], note: ["事件或报修生成需求", "Event or request creates demand"] },
   { phase: "Quoted", who: ["物业经理 / 运营", "Manager / ops"], note: ["标准价自动，复杂件人工", "Standard prices auto, complex jobs manual"] },
   { phase: "PendingApproval", who: ["业主", "Landlord"], note: ["超出授权额度才需要", "Only above the authority limit"] },
   { phase: "Approved", who: ["运营调度", "Dispatch"], note: ["订单拆为多个工单", "Order splits into work orders"] },
   { phase: "Assigned", who: ["服务商", "Supplier"], note: ["接单并确认时间", "Accepts and confirms time"] },
-  { phase: "Scheduled", who: ["租客", "Tenant"], note: ["确认可进入", "Confirms access"] },
+  { phase: "Scheduled", who: ["租客", "Renter"], note: ["确认可进入", "Confirms access"] },
   { phase: "InProgress", who: ["服务商", "Supplier"], note: ["清单 + 照片 + 工时", "Checklist + photos + hours"] },
   { phase: "PendingQA", who: ["运营质检", "Ops QA"], note: ["通过或返工", "Pass or rework"] },
   { phase: "Completed", who: ["财务", "Finance"], note: ["成本核对", "Cost check"] },
@@ -75,15 +75,15 @@ const FLOW: { phase: Phase; who: B; note: B }[] = [
 const INTEGRATIONS: { sys: B; pri: string; dir: B; where: B; risk: B }[] = [
   { sys: ["MRI Palace", "MRI Palace"], pri: "P0 读 / P1 写", dir: ["读：物业、租约、退租、巡检事件；写：工单状态回写", "Read: properties, tenancies, move-outs, inspections. Write: job status write-back"], where: ["物业经理收件箱里的「Palace 退租事件」", "\"Palace move-out event\" in the manager inbox"], risk: ["API 能力、费用与写入范围需与 MRI 书面确认；先只读，写回走草稿 + 回查。凭证按物业公司分别授权和保存", "API scope, cost and write rights need written confirmation from MRI. Read-only first; write-back as draft + read-back check. Credentials are authorised and stored per agency"] },
   { sys: ["Xero", "Xero"], pri: "P1", dir: ["写：发票草稿；读：付款状态、供应商账单", "Write: draft invoices. Read: payment status, supplier bills"], where: ["财务「生成 Xero 发票草稿」", "Finance \"Create Xero draft invoice\""], risk: ["幂等键防重复开票；退款人工审批", "Idempotency keys prevent duplicate invoices; refunds need human approval"] },
-  { sys: ["支付网关", "Payment gateway"], pri: "P1", dir: ["读：付款回执", "Read: payment receipts"], where: ["（原型未展示）", "(not shown in prototype)"], risk: ["不托管资金，不默认向租客收费", "No holding of client funds; tenants not charged by default"] },
+  { sys: ["支付网关", "Payment gateway"], pri: "P1", dir: ["读：付款回执", "Read: payment receipts"], where: ["（原型未展示）", "(not shown in prototype)"], risk: ["不托管资金，不默认向租客收费", "No holding of client funds; renters not charged by default"] },
   { sys: ["地图 / 地理编码", "Maps / geocoding"], pri: "P0", dir: ["读：地址坐标、距离、路线", "Read: geocodes, distance, routes"], where: ["派单评分里的「距离」、现场导航", "\"Distance\" in dispatch scoring, on-site navigation"], risk: ["按调用量计费；P2 才做路线优化", "Billed per call; route optimisation only in P2"] },
-  { sys: ["短信 / 邮件", "SMS / email"], pri: "P0", dir: ["写：通知、确认链接", "Write: notifications, confirmation links"], where: ["租客确认上门、业主审批链接", "Tenant visit confirmation, landlord approval link"], risk: ["隐私最小化，链接有时效", "Minimal personal data; links expire"] },
+  { sys: ["短信 / 邮件", "SMS / email"], pri: "P0", dir: ["写：通知、确认链接", "Write: notifications, confirmation links"], where: ["租客确认上门、业主审批链接", "Renter visit confirmation, landlord approval link"], risk: ["隐私最小化，链接有时效", "Minimal personal data; links expire"] },
   { sys: ["Trade Me Property", "Trade Me Property"], pri: "P2", dir: ["写：自有房源上架（摄影完成后）", "Write: list own properties (after photos)"], where: ["业主 Rent Ready 进度最后一步", "Last step of Rent Ready for the landlord"], risk: ["仅授权房源，不爬取第三方房源获客。每家物业公司用自己的 Trade Me 账号 OAuth 授权", "Authorised listings only; no scraping others' listings for leads. Each agency authorises with its own Trade Me account (OAuth)"] },
 ];
 
 const AGENTS: { name: string; io: B; lvl: B; where: B }[] = [
   { name: "Demand Agent", io: ["退租/巡检事件 → 服务建议", "Move-out / inspection event → service suggestion"], lvl: ["L2 建议", "L2 suggest"], where: ["物业经理", "Manager"] },
-  { name: "Triage Agent", io: ["报修文字+照片 → 类别、风险、缺失资料", "Repair text + photos → category, risk, missing info"], lvl: ["L2 建议", "L2 suggest"], where: ["租客 / 调度", "Tenant / dispatch"] },
+  { name: "Triage Agent", io: ["报修文字+照片 → 类别、风险、缺失资料", "Repair text + photos → category, risk, missing info"], lvl: ["L2 建议", "L2 suggest"], where: ["租客 / 调度", "Renter / dispatch"] },
   { name: "Quotation Agent", io: ["SKU 与范围 → 报价草稿（价格由确定性引擎算）", "SKUs & scope → draft quote (prices from a deterministic engine)"], lvl: ["L3 草稿", "L3 draft"], where: ["物业经理 / 调度", "Manager / dispatch"] },
   { name: "Dispatch Agent", io: ["合格供应商 + 日历 → 推荐安排", "Eligible suppliers + calendar → recommended booking"], lvl: ["L2 建议", "L2 suggest"], where: ["调度派单台", "Dispatch board"] },
   { name: "Quality Agent", io: ["证据 → 缺失照片、工时异常", "Evidence → missing photos, abnormal hours"], lvl: ["L2 建议", "L2 suggest"], where: ["调度质检", "Ops QA"] },

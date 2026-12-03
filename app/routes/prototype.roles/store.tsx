@@ -84,6 +84,8 @@ export interface Supplier {
   credential?: string;
   rating: number;
   scores: { price: number; quality: number; availability: number; distance: number; ontime: number; expertise: number };
+  /** 自带服务商：由某家物业公司引入，只为该公司接单（ADR-0003） */
+  ownerAgencyId?: string;
 }
 
 const CENTRAL = ["Mt Eden", "Epsom", "Sandringham", "Ponsonby", "Grey Lynn", "Takapuna"];
@@ -96,6 +98,7 @@ export const SUPPLIERS: Supplier[] = [
   { id: "S4", name: "自营维修 Ravi", worker: "Ravi Kumar", selfOp: true, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-08-01", credential: "通用维修（非持证电工/水管工）", rating: 4.6, scores: { price: 90, quality: 80, availability: 60, distance: 85, ontime: 90, expertise: 70 } },
   { id: "S5", name: "FixIt Handyman", worker: "Jake Moore", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2026-11-30", rating: 4.2, scores: { price: 95, quality: 70, availability: 95, distance: 85, ontime: 75, expertise: 65 } },
   { id: "S6", name: "Kiwi Plumbing", worker: "Sam Lee", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-05-20", credential: "持证水管工 (PGDB)", rating: 4.9, scores: { price: 68, quality: 92, availability: 80, distance: 75, ontime: 92, expertise: 96 } },
+  { id: "S10", name: "Shore Sparks Electrical", worker: "Kahu Wilson", selfOp: false, ownerAgencyId: "A2", categories: ["维修"], areas: ["Takapuna", "Devonport", "Ponsonby"], insuranceUntil: "2027-07-31", credential: "持证电工 (EWRB)", rating: 4.8, scores: { price: 78, quality: 90, availability: 85, distance: 80, ontime: 93, expertise: 92 } },
   { id: "S9", name: "自营检查员", worker: "Hana Wright", selfOp: true, categories: ["检查"], areas: CENTRAL, insuranceUntil: "2027-09-30", rating: 4.8, scores: { price: 90, quality: 90, availability: 75, distance: 85, ontime: 95, expertise: 88 } },
   { id: "S7", name: "LensUp Photo", worker: "Ana Silva", selfOp: false, categories: ["摄影"], areas: CENTRAL, insuranceUntil: "2027-01-31", rating: 4.9, scores: { price: 80, quality: 92, availability: 75, distance: 85, ontime: 95, expertise: 90 } },
 ];
@@ -103,57 +106,64 @@ export const SUPPLIERS: Supplier[] = [
 export const WEIGHTS = { price: 25, quality: 20, availability: 20, distance: 15, ontime: 10, expertise: 10 } as const;
 export const WEIGHT_LABEL: Record<keyof typeof WEIGHTS, string> = { price: "价格", quality: "质量", availability: "可用性", distance: "距离", ontime: "准时", expertise: "专业" };
 
-export interface Landlord { id: string; name: string; authorityLimit: number }
+export interface Landlord { id: string; name: string }
 export const LANDLORDS: Landlord[] = [
-  { id: "L1", name: "Sarah Chen", authorityLimit: 300 },
-  { id: "L2", name: "David Smith", authorityLimit: 500 },
-  { id: "L3", name: "Mei Lin", authorityLimit: 300 },
-  { id: "L4", name: "Grace Liu", authorityLimit: 250 },
+  { id: "L1", name: "Sarah Chen" },
+  { id: "L2", name: "David Smith" },
+  { id: "L3", name: "Mei Lin" },
+  { id: "L4", name: "Grace Liu" },
 ];
 
 export interface Property {
   id: string; agencyId: string; address: string; suburb: string; bedrooms: 2 | 3; landlordId: string;
   tenant: string; tenancyEnd?: string; lockbox: string; nextTrigger?: string;
+  /** 授权额度按物业设置（ADR-0001）：palace = 来自 Palace 支出上限（只读），platform = 在平台里设置。没有则取物业公司默认额度 */
+  authority?: { amount: number; source: "palace" | "platform" };
 }
 export const PROPERTIES: Property[] = [
-  { id: "P1", agencyId: "A1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 终检 + Rent Ready（01-05 前完工）" },
-  { id: "P2", agencyId: "A1", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180" },
+  { id: "P1", agencyId: "A1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 终检 + Rent Ready（01-05 前完工）", authority: { amount: 300, source: "palace" } },
+  { id: "P2", agencyId: "A1", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180", authority: { amount: 500, source: "palace" } },
   { id: "P3", agencyId: "A1", address: "41 Lake Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L1", tenant: "Chen Wei", lockbox: "9034", nextTrigger: "巡检异常：排水槽" },
-  { id: "P4", agencyId: "A1", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512" },
-  { id: "P5", agencyId: "A1", address: "23 Richmond Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L2", tenant: "Olivia Brown", lockbox: "2209" },
+  { id: "P4", agencyId: "A1", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512", authority: { amount: 300, source: "platform" } },
+  { id: "P5", agencyId: "A1", address: "23 Richmond Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L2", tenant: "Olivia Brown", lockbox: "2209", authority: { amount: 500, source: "palace" } },
   { id: "P6", agencyId: "A1", address: "9 Sandringham Road", suburb: "Sandringham", bedrooms: 3, landlordId: "L3", tenant: "（空置）", lockbox: "7765" },
-  { id: "P7", agencyId: "A1", address: "3 Ash Street", suburb: "Grey Lynn", bedrooms: 2, landlordId: "L1", tenant: "Noah Williams", lockbox: "3321", nextTrigger: "Healthy Homes 合规复核 2027-01-15" },
-  { id: "P8", agencyId: "A1", address: "18 Hurstmere Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L2", tenant: "Emma Taylor", tenancyEnd: "2027-01-31", lockbox: "6610", nextTrigger: "例行巡检 12-10" },
-  // 第二家物业公司 Southern Cross Rentals 的物业。Mei Lin 在两家公司都有物业（跨租户身份）。
+  { id: "P7", agencyId: "A1", address: "3 Ash Street", suburb: "Grey Lynn", bedrooms: 2, landlordId: "L1", tenant: "Noah Williams", lockbox: "3321", nextTrigger: "Healthy Homes 合规复核 2027-01-15", authority: { amount: 300, source: "palace" } },
+  { id: "P8", agencyId: "A1", address: "18 Hurstmere Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L2", tenant: "Emma Taylor", tenancyEnd: "2027-01-31", lockbox: "6610", nextTrigger: "例行巡检 12-10", authority: { amount: 500, source: "palace" } },
+  // 第二家物业公司 Southern Cross Rentals 的物业。Mei Lin 在两家公司都有物业，两边的授权额度不同（ADR-0001）。
   { id: "P9", agencyId: "A2", address: "14 Victoria Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L4", tenant: "Liam Scott", lockbox: "8842", nextTrigger: "巡检异常：排水槽" },
-  { id: "P10", agencyId: "A2", address: "2/60 Lake Road", suburb: "Takapuna", bedrooms: 2, landlordId: "L4", tenant: "Sophie Martin", lockbox: "1907" },
-  { id: "P11", agencyId: "A2", address: "31 Ponsonby Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L3", tenant: "Ethan Clarke", tenancyEnd: "2027-02-28", lockbox: "4410" },
+  { id: "P10", agencyId: "A2", address: "2/60 Lake Road", suburb: "Takapuna", bedrooms: 2, landlordId: "L4", tenant: "Sophie Martin", lockbox: "1907", authority: { amount: 400, source: "palace" } },
+  { id: "P11", agencyId: "A2", address: "31 Ponsonby Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L3", tenant: "Ethan Clarke", tenancyEnd: "2027-02-28", lockbox: "4410", authority: { amount: 600, source: "palace" } },
 ];
 
 export const prop = (id: string) => PROPERTIES.find((p) => p.id === id)!;
 export const supplier = (id?: string) => SUPPLIERS.find((s) => s.id === id);
 export const landlordOf = (propertyId: string) => LANDLORDS.find((l) => l.id === prop(propertyId).landlordId)!;
 
-// ---------- 多租户：物业公司 ----------
-// 平台的“租户”是物业公司。物业、业主关系、租客、物业经理、Palace / Trade Me 凭证都归属到某一家物业公司。
+// ---------- 物业公司（Agency） ----------
+// 平台按物业公司隔离数据：物业、业主关系、租客、成员、数据来源与凭证都归属到某一家物业公司。术语见 GLOSSARY.md。
 export type IntegKind = "palace" | "trademe";
 export type IntegStatus = "connected" | "expiring" | "error" | "none" | "paused";
 export interface Integration {
   status: IntegStatus; secretTail?: string; issued?: string; expires?: string;
   lastSync?: string; events24h?: number; errors24h?: number; lastCheck?: string; lastError?: Txt;
 }
-export interface Member { name: string; role: "admin" | "manager"; props: number; lastSeen: string }
+export interface Member { name: string; role: "admin" | "manager"; props: number; lastSeen: string; revoked?: string }
+/** 数据来源（ADR-0002）：Palace，或手工 / CSV；none = 还没选 */
+export type DataSource = "palace" | "manual" | "none";
 export type AgencyStatus = "active" | "onboarding" | "suspended";
 export interface Agency {
   id: string; name: string; short: string; region: string; status: AgencyStatus; since: string;
   slug: string; brand: string; smsSender: string; defaultAuthority: number; emergencyAuto: number;
   supplierPool: "all" | "preferred"; members: Member[]; integrations: Record<IntegKind, Integration>;
+  dataSource: DataSource;
+  /** 本公司同意转为网络服务商的自带服务商（ADR-0003） */
+  sharedSuppliers: string[];
 }
 
 const AGENCY_SEED: Agency[] = [
   {
     id: "A1", name: "Harbour Property Mgmt", short: "Harbour", region: "Auckland Central", status: "active", since: "2026-10-15",
-    slug: "harbour", brand: "#0F766E", smsSender: "HarbourPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all",
+    slug: "harbour", brand: "#0F766E", smsSender: "HarbourPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all", dataSource: "palace", sharedSuppliers: [],
     members: [
       { name: "Rachel Moore", role: "admin", props: 0, lastSeen: "12-02 17:40" },
       { name: "Lisa Park", role: "manager", props: 8, lastSeen: "12-03 08:20" },
@@ -166,7 +176,7 @@ const AGENCY_SEED: Agency[] = [
   },
   {
     id: "A2", name: "Southern Cross Rentals", short: "Southern Cross", region: "North Shore", status: "active", since: "2026-11-20",
-    slug: "southern-cross", brand: "#7C3AED", smsSender: "SXRentals", defaultAuthority: 250, emergencyAuto: 400, supplierPool: "preferred",
+    slug: "southern-cross", brand: "#7C3AED", smsSender: "SXRentals", defaultAuthority: 250, emergencyAuto: 400, supplierPool: "preferred", dataSource: "palace", sharedSuppliers: [],
     members: [
       { name: "Ben Carter", role: "admin", props: 3, lastSeen: "12-03 07:55" },
       { name: "Ana Fifita", role: "manager", props: 0, lastSeen: "12-01 10:12" },
@@ -178,7 +188,7 @@ const AGENCY_SEED: Agency[] = [
   },
   {
     id: "A3", name: "Kowhai Realty", short: "Kowhai", region: "West Auckland", status: "onboarding", since: "2026-12-01",
-    slug: "kowhai", brand: "#B45309", smsSender: "KowhaiPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all",
+    slug: "kowhai", brand: "#B45309", smsSender: "KowhaiPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all", dataSource: "none", sharedSuppliers: [],
     members: [{ name: "Priya Shah", role: "admin", props: 0, lastSeen: "12-01 14:30" }],
     integrations: { palace: { status: "none" }, trademe: { status: "none" } },
   },
@@ -192,6 +202,15 @@ export const MANAGERS = [
 export const agencyOfProp = (propertyId: string) => prop(propertyId).agencyId;
 export const agencyOfOrder = (o: { propertyId: string }) => prop(o.propertyId).agencyId;
 export const agencyById = (s: State, id: string) => s.agencies.find((a) => a.id === id)!;
+
+/** 授权额度取值顺序：Palace（只读）→ 平台设置 → 物业公司默认额度（ADR-0001） */
+export function authorityOf(propertyId: string): { amount: number; source: "palace" | "platform" | "default" } {
+  const p = prop(propertyId);
+  return p.authority ?? { amount: AGENCY_SEED.find((a) => a.id === p.agencyId)!.defaultAuthority, source: "default" };
+}
+export const AUTHORITY_SOURCE: Record<"palace" | "platform" | "default", Txt> = {
+  palace: ["来自 Palace", "From Palace"], platform: ["平台设置", "Set in platform"], default: ["公司默认", "Agency default"],
+};
 
 const landlordActor = (propertyId: string): Txt => [`业主 ${landlordOf(propertyId).name}`, `Landlord ${landlordOf(propertyId).name}`];
 
@@ -233,7 +252,9 @@ export interface Order {
 
 export interface LogEntry { t: string; actor: Txt; text: Txt; orderId?: string; agencyId?: string }
 
-export interface State { orders: Order[]; log: LogEntry[]; clock: number; seq: number; agencies: Agency[] }
+/** 访问记录：平台人员查看某家物业公司客户数据的留痕，该公司管理员可查看 */
+export interface AccessRecord { t: string; who: Txt; agencyId: string; orderId?: string; reason: Txt }
+export interface State { orders: Order[]; log: LogEntry[]; clock: number; seq: number; agencies: Agency[]; access: AccessRecord[] }
 
 // ---------- 派生 ----------
 const PRE: OrderStatus[] = ["Demand", "Quoted", "PendingApproval", "Rejected", "Settled"];
@@ -269,7 +290,7 @@ export function rentReadySkus(bedrooms: 2 | 3) {
 /** 为什么还不能开工；返回 null 表示可以开工 */
 export function blockReason(o: Order, w: WorkOrder): Txt | null {
   const ins = o.inspection;
-  if (ins && w.skuId === "INSPECT" && !ins.keysReturned) return ["等物业经理确认钥匙已收回、租客已搬离", "Waiting for the manager to confirm keys are back and the tenant has left"];
+  if (ins && w.skuId === "INSPECT" && !ins.keysReturned) return ["等物业经理确认钥匙已收回、租客已搬离", "Waiting for the manager to confirm keys are back and the renter has left"];
   if (ins && w.skuId !== "INSPECT" && !ins.decided) {
     const inspect = o.workOrders.find((x) => x.skuId === "INSPECT");
     return inspect?.status === "Completed"
@@ -292,12 +313,15 @@ const MOCK_FINDINGS: Omit<Finding, "id">[] = [
   { room: ["浴室", "Bathroom"], item: ["排风扇不转（入住报告记录为正常）", "Extractor fan not working (noted working at move-in)"], amount: 95, cost: 55 },
 ];
 
-export function candidateRanking(o: Order, w: WorkOrder) {
+export function candidateRanking(o: Order, w: WorkOrder, agencies: Agency[] = AGENCY_SEED) {
   const sku = SKUS[w.skuId];
   const p = prop(o.propertyId);
   return SUPPLIERS.filter((s) => s.categories.includes(sku.category))
     .map((s) => {
       const excluded: Txt[] = [];
+      const owner = s.ownerAgencyId && agencies.find((x) => x.id === s.ownerAgencyId);
+      if (owner && owner.id !== p.agencyId && !owner.sharedSuppliers.includes(s.id))
+        excluded.push([`${owner.short} 的自带服务商，未开放给其他物业公司`, `${owner.short}'s own supplier, not open to other agencies`]);
       if (s.insuranceUntil < TODAY) excluded.push([`公共责任险已于 ${s.insuranceUntil} 过期`, `Public liability insurance expired ${s.insuranceUntil}`]);
       if (!s.areas.includes(p.suburb)) excluded.push([`服务区域不含 ${p.suburb}`, `Does not cover ${p.suburb}`]);
       const score = Math.round(
@@ -412,6 +436,11 @@ function seed(): State {
   ];
   return {
     orders, clock: 0, seq: 1007, agencies: structuredClone(AGENCY_SEED),
+    access: [
+      { t: "12-03 08:30", who: ["调度 Hemi W.", "Dispatcher Hemi W."], agencyId: "A2", orderId: "O-2002", reason: ["派单：查看地址与门禁", "Dispatch: address and access"] },
+      { t: "12-02 17:05", who: ["财务 Alex Tan", "Finance Alex Tan"], agencyId: "A1", reason: ["月度对账：查看已结算订单", "Monthly reconciliation: settled orders"] },
+      { t: "12-02 16:10", who: ["调度 Hemi W.", "Dispatcher Hemi W."], agencyId: "A1", orderId: "O-1002", reason: ["派单：查看地址与门禁", "Dispatch: address and access"] },
+    ],
     log: [
       { t: "12-03 08:12", actor: "Palace Connector", text: ["同步到 P1 退租事件，Demand Agent 生成套餐建议", "Synced P1 move-out event; Demand Agent drafted a package suggestion"], orderId: "O-1001" },
       { t: "12-02 15:40", actor: "物业经理 Lisa Park", text: ["O-1002 报价 $340 超出业主授权额度 $300，已提交业主审批", "O-1002 quote $340 exceeds landlord authority $300; sent for landlord approval"], orderId: "O-1002" },
@@ -467,6 +496,10 @@ export type Action =
   | { type: "INTEG_CONNECT"; agencyId: string; kind: IntegKind }
   | { type: "INTEG_DISCONNECT"; agencyId: string; kind: IntegKind }
   | { type: "AGENCY_STATUS"; agencyId: string; status: AgencyStatus }
+  | { type: "SET_DATA_SOURCE"; agencyId: string; source: DataSource }
+  | { type: "SUPPLIER_SHARE"; agencyId: string; supplierId: string }
+  | { type: "MEMBER_REVOKE"; agencyId: string; name: string }
+  | { type: "ACCESS"; agencyId: string; orderId?: string; who: Txt; reason: Txt }
   | { type: "RESET" };
 
 export const INTEG_NAME: Record<IntegKind, string> = { palace: "Palace", trademe: "Trade Me" };
@@ -478,6 +511,12 @@ function stamp(clock: number) {
 
 function reducer(state: State, a: Action): State {
   if (a.type === "RESET") return seed();
+  if (a.type === "ACCESS") {
+    // 只是留痕，不推进时钟；同一人连续查看同一订单只记一次
+    const last = state.access[0];
+    if (last && last.orderId === a.orderId && last.who[0] === a.who[0]) return state;
+    return { ...state, access: [{ t: stamp(state.clock), who: a.who, agencyId: a.agencyId, orderId: a.orderId, reason: a.reason }, ...state.access] };
+  }
   const s: State = structuredClone(state);
   s.clock += 7;
   const log = (actor: Txt, text: Txt, orderId?: string) => s.log.unshift({ t: stamp(s.clock), actor, text, orderId });
@@ -531,6 +570,36 @@ function reducer(state: State, a: Action): State {
       adminLog(a.status === "suspended"
         ? [`${ag.name}：已暂停。同步停止、新订单不能提交，数据保留`, `${ag.name}: suspended. Sync stopped and new orders blocked; data kept`]
         : [`${ag.name}：已启用`, `${ag.name}: activated`]);
+      break;
+    }
+    case "SET_DATA_SOURCE": {
+      if (!ag || ag.dataSource === a.source) break;
+      const prev = ag.dataSource;
+      ag.dataSource = a.source;
+      const n = PROPERTIES.filter((p) => p.agencyId === ag.id).length;
+      if (prev === "manual" && a.source === "palace")
+        adminLog([`${ag.name}：数据来源切换为 Palace。按地址匹配 ${n} 套已有物业，人工确认后以 Palace 为准，手工记录锁定，订单历史挂到合并后的物业`, `${ag.name}: data source switched to Palace. ${n} existing properties matched by address; after manual confirmation Palace becomes the source, manual records lock and order history moves to the merged property`]);
+      else if (a.source === "manual")
+        adminLog([`${ag.name}：数据来源设为手工 / CSV。物业和租约由公司管理员和物业经理维护，平台人员只读`, `${ag.name}: data source set to manual / CSV. Properties and tenancies are maintained by the agency's admin and managers; platform staff read only`]);
+      else adminLog([`${ag.name}：数据来源设为 Palace，等待连接`, `${ag.name}: data source set to Palace, waiting for connection`]);
+      break;
+    }
+    case "SUPPLIER_SHARE": {
+      if (!ag || ag.sharedSuppliers.includes(a.supplierId)) break;
+      ag.sharedSuppliers.push(a.supplierId);
+      const sup = supplier(a.supplierId)!;
+      adminLog([`${ag.name} 同意把自带服务商 ${sup.name} 转为网络服务商，可为其他物业公司接单`, `${ag.name} agreed to open its supplier ${sup.name} to the network; it can now take jobs from other agencies`]);
+      break;
+    }
+    case "MEMBER_REVOKE": {
+      const m = ag?.members.find((x) => x.name === a.name);
+      const admin = ag?.members.find((x) => x.role === "admin" && !x.revoked && x.name !== a.name);
+      if (!ag || !m || !admin) break;
+      const open = m.props ? s.orders.filter((x) => agencyOfOrder(x) === ag.id && !["Settled", "Rejected"].includes(x.status)).length : 0;
+      admin.props += m.props;
+      m.props = 0;
+      m.revoked = TODAY;
+      adminLog([`${ag.name}：撤销 ${m.name} 的成员关系。${open} 个进行中订单转给公司管理员 ${admin.name} 再分配；历史记录仍归本公司，本人不再可见`, `${ag.name}: revoked ${m.name}'s membership. ${open} open orders moved to agency admin ${admin.name} for reassignment; history stays with the agency and is hidden from them`]);
       break;
     }
     case "SUBMIT_REPAIR": {
@@ -600,7 +669,7 @@ function reducer(state: State, a: Action): State {
       if (!o?.inspection) break;
       o.inspection.keysReturned = true;
       o.workOrders.forEach((x) => (x.accessConfirmed = true));
-      log("物业经理", ["确认钥匙已收回、租客已搬离，终检可以开工", "Confirmed keys returned and tenant moved out; final inspection can start"], o.id);
+      log("物业经理", ["确认钥匙已收回、租客已搬离，终检可以开工", "Confirmed keys returned and renter moved out; final inspection can start"], o.id);
       break;
     }
     case "SET_LIABILITY": {
@@ -624,7 +693,7 @@ function reducer(state: State, a: Action): State {
       ins.decided = true;
       const sum = (l: "tenant" | "owner") => ins.findings.filter((f) => f.liability === l).reduce((x, f) => x + f.amount, 0);
       log("物业经理", [`判定终检问题责任：租客承担 $${sum("tenant")}、业主承担 $${sum("owner")}，确认报价 v${o.quote.version}，新增 ${ins.findings.length} 个维修工单`, `Decided liability: tenant $${sum("tenant")}, owner $${sum("owner")}; confirmed quote v${o.quote.version} with ${ins.findings.length} new repair work orders`], o.id);
-      if (sum("tenant") > 0) log("物业经理", ["租客承担部分按押金流程自行向租客追偿，平台不扣押金", "Tenant share is claimed by the manager through the bond process; the platform doesn't touch the bond"], o.id);
+      if (sum("tenant") > 0) log("物业经理", ["租客承担部分按押金流程自行向租客追偿，平台不扣押金", "Renter share is claimed by the manager through the bond process; the platform doesn't touch the bond"], o.id);
       break;
     }
     case "LANDLORD_REJECT":

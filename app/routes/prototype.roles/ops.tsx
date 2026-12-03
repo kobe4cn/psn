@@ -1,5 +1,5 @@
 // PROTOTYPE — 平台运营/调度：高密度桌面。派单、人工报价、质检、日历、服务商。
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 import {
   LABOUR_COST, LABOUR_RATE, SKUS, SUPPLIERS, TODAY, WEIGHTS, WEIGHT_LABEL,
@@ -64,16 +64,23 @@ function AgencyTag({ o }: { o: Order }) {
 }
 
 function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const { t, s, tx, sx } = useT();
   const [sel, setSel] = useState<string | null>(null);
   const [pick, setPick] = useState<string | null>(null);
   const [slot, setSlot] = useState(SLOTS[0]);
   const [reason, setReason] = useState("");
   const cur = items.find((x) => x.w.id === sel) ?? items[0];
+  // 查看客户数据（地址、门禁）即留痕，物业公司管理员可在后台看到
+  const curOrder = cur?.o.id;
+  useEffect(() => {
+    if (!curOrder) return;
+    dispatch({ type: "ACCESS", agencyId: prop(cur!.o.propertyId).agencyId, orderId: curOrder, who: ["调度 Hemi W.", "Dispatcher Hemi W."], reason: ["派单：查看地址与门禁", "Dispatch: address and access"] });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [curOrder]);
   if (!cur) return <Empty text={t("没有待派单的工单。", "No work orders to dispatch.")} />;
   const { o, w } = cur;
-  const ranked = candidateRanking(o, w);
+  const ranked = candidateRanking(o, w, state.agencies);
   const eligible = ranked.filter((r) => !r.excluded.length);
   const top = eligible[0];
   const chosen = pick && eligible.find((r) => r.s.id === pick) ? pick : top?.s.id;
@@ -109,7 +116,7 @@ function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
           <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500">
             <span className="font-mono">{o.id}</span>
             <span className="inline-flex items-center gap-1"><Icon name="pin" className="h-3.5 w-3.5" />{prop(o.propertyId).address}, {prop(o.propertyId).suburb}</span>
-            <span>{t("租客", "Tenant")} {tx(prop(o.propertyId).tenant)}</span>
+            <span>{t("租客", "Renter")} {tx(prop(o.propertyId).tenant)}</span>
             <AgencyTag o={o} />
             <span>{t("售价", "Price")} <b className="font-medium text-slate-700">{nzd(w.amount)}</b></span>
             <span>{t("标准工时", "Standard hours")} {SKUS[w.skuId].hours}h</span>
@@ -170,7 +177,7 @@ function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
               {t("指派给", "Assign to")} {tx(supplier(chosen)?.name)}
             </Btn>
           </div>
-          <p className="mt-2 text-xs text-slate-500">{t("指派后服务商需接单确认，租客会收到进入确认短信。系统会检查双重预约。", "After assigning, the supplier must accept and the tenant gets an access SMS. Double bookings are checked.")}</p>
+          <p className="mt-2 text-xs text-slate-500">{t("指派后服务商需接单确认，租客会收到进入确认短信。系统会检查双重预约。", "After assigning, the supplier must accept and the renter gets an access SMS. Double bookings are checked.")}</p>
           </Card>
         )}
       </div>
@@ -183,7 +190,7 @@ function ManualQuote({ orders }: { orders: Order[] }) {
   const { t, tx } = useT();
   const [hours, setHours] = useState(1.5);
   const [materials, setMaterials] = useState(45);
-  if (!orders.length) return <Empty text={t("没有需要人工报价的需求。去租客视图提交一个报修试试。", "Nothing needs a manual quote. Try submitting a repair from the Tenant view.")} />;
+  if (!orders.length) return <Empty text={t("没有需要人工报价的需求。去租客视图提交一个报修试试。", "Nothing needs a manual quote. Try submitting a repair from the Renter view.")} />;
   const o = orders[0];
   const price = 89 + hours * LABOUR_RATE + materials;
   const cost = 55 + hours * LABOUR_COST + materials;

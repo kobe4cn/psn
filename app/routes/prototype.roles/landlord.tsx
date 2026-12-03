@@ -1,7 +1,7 @@
 // PROTOTYPE — 房东/业主：窄屏网页（邮件/短信链接进入）。审批、看证据、看支出。
 import { useState } from "react";
 import { useT } from "./i18n";
-import { LANDLORDS, PROPERTIES, agencyById, orderPhase, prop, supplier, useStore, PHASE_RANK } from "./store";
+import { LANDLORDS, PROPERTIES, AUTHORITY_SOURCE, authorityOf, agencyById, orderPhase, prop, supplier, useStore, PHASE_RANK } from "./store";
 import { Icon } from "./icons";
 import { AppBar, Avatar, Btn, DeviceStage, MobileApp, Notice, PhaseBadge, PhoneFrame, PhotoTiles, QuoteTable, SourceBadge, WOBadge, nzd } from "./ui";
 
@@ -70,8 +70,8 @@ export function Landlord() {
               {o.quote && <QuoteTable quote={o.quote} />}
               <p className="mt-2 text-xs text-slate-500">
                 {t(
-                  `为什么需要你审批：金额 ${nzd(o.quote?.subtotal ?? 0)} 超过你授权物业经理自动审批的 ${nzd(me.authorityLimit)}。`,
-                  `Why you're asked: ${nzd(o.quote?.subtotal ?? 0)} is above the ${nzd(me.authorityLimit)} your property manager can auto-approve.`,
+                  `为什么需要你审批：金额 ${nzd(o.quote?.subtotal ?? 0)} 超过这套物业的授权额度 ${nzd(authorityOf(o.propertyId).amount)}。`,
+                  `Why you're asked: ${nzd(o.quote?.subtotal ?? 0)} is above this property's ${nzd(authorityOf(o.propertyId).amount)} authority limit.`,
                 )}
                 {o.quote && o.quote.lines.length > 2 && <> {t("批准后先做退租终检（对照入住报告），物业经理判定责任后再清洁、草坪、维修评估，最后摄影，完成后可在授权渠道上架。终检发现的追加项目会生成新的报价版本。", "Once approved: a final inspection against the move-in report first; after the manager decides liability, cleaning, lawn and maintenance check, then photos, then it can be listed on authorised channels. Extra items from the inspection get a new quote version.")}</>}
               </p>
@@ -123,9 +123,19 @@ export function Landlord() {
 
         {tab === "settings" && <section className="rounded-xl border border-slate-200 bg-white p-4 text-sm">
           <h2 className="font-semibold text-slate-900">{t("授权设置", "Approval settings")}</h2>
-          <div className="mt-3 flex items-center justify-between gap-3">
-            <span>{t("物业经理可自动批准的单笔金额上限", "Max single job your manager can auto-approve")}</span><b className="shrink-0">{nzd(me.authorityLimit)} {t("不含 GST", "excl. GST")}</b>
-          </div>
+          <div className="mt-1 text-xs text-slate-500">{t("物业经理可自动批准的单笔金额上限，按物业设置，不含 GST。", "Max single job your manager can auto-approve, set per property, excl. GST.")}</div>
+          <ul className="mt-3 divide-y divide-slate-100">
+            {myProps.map((p) => {
+              const a = authorityOf(p.id);
+              return (
+                <li key={p.id} className="flex items-center justify-between gap-3 py-2">
+                  <span className="min-w-0"><span className="block truncate">{p.address}</span><span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: agOf(p.id).brand }} />{agOf(p.id).short} · {tx(AUTHORITY_SOURCE[a.source])}</span></span>
+                  <b className="shrink-0 tabular-nums">{nzd(a.amount)}</b>
+                </li>
+              );
+            })}
+          </ul>
+          <div className="mt-2 text-xs text-slate-500">{t("来自 Palace 的额度以你和物业公司的管理协议为准，要调整请联系物业经理在 Palace 里修改。", "Limits from Palace follow your management agreement; ask your property manager to change them in Palace.")}</div>
           <div className="mt-1 text-xs text-slate-500">{t("紧急安全维修可先处理后通知；任何追加费用都会生成新报价版本请你重新批准。", "Urgent safety repairs may be done first and reported after; any extra cost creates a new quote version for you to approve.")}</div>
         </section>}
       </div>

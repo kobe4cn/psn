@@ -120,7 +120,7 @@ function TaskDetail({ o, w, back }: { o: Order; w: WorkOrder; back: () => void }
         {active
           ? <div>{t("钥匙盒密码", "Lockbox code")} <b className="text-lg tracking-widest">{p.lockbox}</b> <span className="text-xs text-slate-500">（{t("提交后自动失效", "expires on submit")}）</span></div>
           : <div className="text-slate-500">{t("开工后显示钥匙盒密码", "Lockbox code shows once you start")}</div>}
-        <div className="mt-1 text-xs">{t("联系人", "Contact")}：{tx(p.tenant)} · 021 *** 4{p.lockbox.slice(0, 3)} {w.accessConfirmed ? <span className="text-emerald-700">· {t("已确认可进入", "access confirmed")}</span> : <span className="text-amber-700">· {t("租客未确认", "tenant not confirmed")}</span>}</div>
+        <div className="mt-1 text-xs">{t("联系人", "Contact")}：{tx(p.tenant)} · 021 *** 4{p.lockbox.slice(0, 3)} {w.accessConfirmed ? <span className="text-emerald-700">· {t("已确认可进入", "access confirmed")}</span> : <span className="text-amber-700">· {t("租客未确认", "renter not confirmed")}</span>}</div>
       </div>
       {w.status === "Rework" && <div className="rounded-lg bg-orange-50 p-3 text-orange-800 ring-1 ring-inset ring-orange-200">{t("质检拒收", "Rejected at QA")}：{tx(w.qaNote)}。{t("返工不另计费，成本计入原订单。", "Rework isn't billed again; the cost goes to the original order.")}</div>}
 

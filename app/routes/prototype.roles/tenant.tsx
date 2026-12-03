@@ -41,7 +41,7 @@ export function Tenant() {
   return (
     <DeviceStage
       icon="home"
-      role={t("租客", "Tenant")}
+      role={t("租客", "Renter")}
       context={t(`${ME.name} · 从短信链接打开手机网页，无需下载 App，也不需要注册。`, `${ME.name} · opens mobile web from an SMS link; no app or sign-up needed.`)}
       points={[
         t("拍照报修，AI 自动分类并提示缺失信息", "Photo repair report; AI triages and flags missing info"),
@@ -50,7 +50,7 @@ export function Tenant() {
         t("只看到与自己相关的进度，看不到费用", "Sees only their own progress, never costs"),
       ]}
     >
-      <PhoneFrame title={s("PSN 租客", "PSN Tenant")}>
+      <PhoneFrame title={s("PSN 租客", "PSN Renter")}>
         <MobileApp bar={screen === "home" ? <AppBar title={p.address} sub={`${agencyById(state, p.agencyId).name} · ${s("物业经理", "Manager")} Lisa Park`} right={<Avatar name={ME.name} />} /> : <AppBar title={screen === "new" ? t("新报修", "New request") : screen === "done" ? t("已提交", "Submitted") : t("报修详情", "Request details")} back={() => setScreen("home")} />}>
         {screen === "home" && (
           <div className="space-y-4 p-4 text-slate-800">
@@ -85,7 +85,7 @@ export function Tenant() {
                 </button>
               ))}
             </div>
-            <div className="text-center text-xs text-slate-400">{t("维修费用由业主承担，平台不会向租客收费", "Repairs are paid by the landlord; tenants are never charged")}</div>
+            <div className="text-center text-xs text-slate-400">{t("维修费用由业主承担，平台不会向租客收费", "Repairs are paid by the landlord; renters are never charged")}</div>
           </div>
         )}
 
