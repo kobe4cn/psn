@@ -5,3 +5,7 @@
 # React Router
 /.react-router/
 /build/
+
+# Claude Code local
+/.claude/settings.local.json
+/.claude/worktrees/
