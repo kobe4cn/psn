@@ -5,7 +5,7 @@
 - 报价版本、快照、GST、利润底线：`docs/specs/catalog-pricing-quote.md`（#11）
 - 订单状态机、开工检查、`transition()`：`docs/specs/order-workorder-state.md`（#12）
 - 授权额度取值顺序：ADR-0001
-- 通知渠道（邮件、短信服务商）：地图「尚未明确」中的“通知渠道”
+- 通知渠道（邮件、短信服务商）：`docs/specs/notifications.md`（#23）
 
 ## 1. 判定什么金额
 

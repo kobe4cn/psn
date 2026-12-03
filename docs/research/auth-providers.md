@@ -94,7 +94,7 @@
 1. 计划书里的 OIDC 要求指“平台作为身份提供方”还是“接入外部身份提供方”？前者用 Supabase 要接受 beta 状态。
 2. Supabase 悉尼项目中，认证数据、邮件和短信日志是否都留在澳大利亚（短信服务商的数据处理地另算）。
 3. 再验证方案原型：邮件码再登录后，后端用 `amr` 时间戳判断是否放行大额审批。
-4. Twilio 等服务商对新西兰号码的字母发件名（alphanumeric sender ID）支持情况。
+4. Twilio 等服务商对新西兰号码的字母发件名（alphanumeric sender ID）支持情况。（已查明：新西兰不支持，只能用专用短码，见 `docs/research/sms-email-providers.md`。）
 
 ## 来源
 
