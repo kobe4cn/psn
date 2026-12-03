@@ -45,7 +45,7 @@ app/
 
 - 仓库根目录放 `compose.yml`，`podman compose up -d` 起本项目自己的 Postgres 17：本机端口 5433，独立数据卷。不复用机器上其他项目（Sandcastle 沙箱）的 Postgres 容器。
 - `pnpm dev` 起网页，`pnpm dev:worker` 起 worker。
-- 生产数据库放哪里、数据所在地，在 [部署与运维基线](https://github.com/kobe4cn/psn/issues/18) 里定。
+- 生产托管（AWS 奥克兰、ECS Fargate、RDS PostgreSQL 17）、CI/CD、迁移策略：`docs/specs/deployment-ops.md`（#18），区域选择见 ADR-0007。
 
 ## 测试基线
 
