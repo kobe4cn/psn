@@ -36,6 +36,8 @@ const rank = (s: State, id: string | undefined) => {
   return o ? PHASE_RANK[orderPhase(o)] : -1;
 };
 const rr = (s: State) => s.orders.find((o) => o.id === "O-1001")!;
+const base = (s: State) => rr(s).workOrders.filter((w) => w.skuId !== "REPAIR");
+const insp = (s: State) => rr(s).workOrders.find((w) => w.skuId === "INSPECT");
 const newRepair = (s: State) => s.orders.find((o) => o.source === "租客报修" && !["O-1004", "O-1006"].includes(o.id))?.id;
 
 const STORIES: { zh: string; en: string; steps: Step[] }[] = [
@@ -43,14 +45,19 @@ const STORIES: { zh: string; en: string; steps: Step[] }[] = [
     zh: "剧本 A：退租 → Rent Ready（12 Kauri Rd）", en: "Script A: move-out → Rent Ready (12 Kauri Rd)",
     steps: [
       { role: "manager", zh: "物业经理：在收件箱看到 Palace 退租事件，按 AI 建议生成套餐报价", en: "Manager: see the Palace move-out event in the inbox and create a package quote from the AI suggestion", done: (s) => rank(s, "O-1001") >= 1 },
-      { role: "manager", zh: "物业经理：$799 超出业主额度 $300，提交业主审批", en: "Manager: $799 is over the landlord's $300 limit, send for approval", done: (s) => rank(s, "O-1001") >= 2 },
-      { role: "landlord", zh: "业主 Sarah：查看含/不含项目并批准", en: "Landlord Sarah: check inclusions/exclusions and approve", done: (s) => rank(s, "O-1001") >= 3 },
-      { role: "ops", zh: "平台调度：给 4 个工单派单（看推荐评分；FixIt 因保险过期被排除）", en: "Ops: dispatch the 4 work orders (see the scores; FixIt is excluded for expired insurance)", done: (s) => rr(s).workOrders.length > 0 && rr(s).workOrders.every((w) => w.supplierId) },
-      { role: "worker", zh: "服务商：切换到被指派的身份，接单 → 开工 → 清单 + 照片 + 工时 → 提交（摄影先锁定）", en: "Supplier: switch to each assigned supplier, accept → start → checklist + photos + hours → submit (photos stay locked)", done: (s) => rr(s).workOrders.filter((w) => w.skuId !== "PHOTO").every((w) => ["PendingQA", "Completed"].includes(w.status)) && rr(s).workOrders.length > 0 },
-      { role: "ops", zh: "平台调度：质检验收（可以试一次拒收 → 返工）", en: "Ops: QA review (try one reject → rework)", done: (s) => rr(s).workOrders.filter((w) => w.skuId !== "PHOTO").every((w) => w.status === "Completed") && rr(s).workOrders.length > 0 },
+      { role: "manager", zh: "物业经理：套餐超出业主额度 $300，提交业主审批", en: "Manager: the package is over the landlord's $300 limit, send for approval", done: (s) => rank(s, "O-1001") >= 2 },
+      { role: "landlord", zh: "业主 Sarah：查看含/不含项目并批准（批准后工单镜像写入 Palace）", en: "Landlord Sarah: check inclusions/exclusions and approve (work orders are mirrored to Palace)", done: (s) => rank(s, "O-1001") >= 3 },
+      { role: "manager", zh: "物业经理：在收件箱确认钥匙已收回、租客已搬离", en: "Manager: confirm in the inbox that keys are back and the tenant has left", done: (s) => !!rr(s).inspection?.keysReturned },
+      { role: "ops", zh: "平台调度：给 5 个工单派单（终检给自营检查员；FixIt 因保险过期被排除）", en: "Ops: dispatch the 5 work orders (inspection to the in-house inspector; FixIt is excluded for expired insurance)", done: (s) => base(s).length > 0 && base(s).every((w) => w.supplierId) },
+      { role: "worker", zh: "服务商 Hana（自营检查员）：接单 → 终检 → 清单 + 照片 → 提交（其他工单此时都锁定）", en: "Supplier Hana (in-house inspector): accept → inspect → checklist + photos → submit (everything else is locked)", done: (s) => ["PendingQA", "Completed"].includes(insp(s)?.status ?? "") },
+      { role: "ops", zh: "平台调度：验收终检报告（报告写入 Palace 物业日志，生成问题清单）", en: "Ops: QA the inspection report (saved to the Palace diary; findings created)", done: (s) => insp(s)?.status === "Completed" },
+      { role: "manager", zh: "物业经理：逐项判定租客或业主承担 → 生成报价新版本和追加维修工单", en: "Manager: decide tenant or owner for each finding → new quote version and extra repair work orders", done: (s) => !!rr(s).inspection?.decided },
+      { role: "ops", zh: "平台调度：给追加的维修工单派单", en: "Ops: dispatch the extra repair work orders", done: (s) => !!rr(s).inspection?.decided && rr(s).workOrders.every((w) => w.supplierId) },
+      { role: "worker", zh: "服务商：清洁、草坪、维修分别接单 → 执行 → 提交（摄影仍锁定）", en: "Suppliers: cleaning, lawn and repairs accept → do → submit (photos still locked)", done: (s) => !!rr(s).inspection?.decided && rr(s).workOrders.filter((w) => w.skuId !== "PHOTO").every((w) => ["PendingQA", "Completed"].includes(w.status)) },
+      { role: "ops", zh: "平台调度：质检验收（可以试一次拒收 → 返工）", en: "Ops: QA review (try one reject → rework)", done: (s) => !!rr(s).inspection?.decided && rr(s).workOrders.filter((w) => w.skuId !== "PHOTO").every((w) => w.status === "Completed") },
       { role: "worker", zh: "服务商 LensUp：摄影解锁，完成并提交", en: "Supplier LensUp: photos unlocked, complete and submit", done: (s) => ["PendingQA", "Completed"].includes(rr(s).workOrders.find((w) => w.skuId === "PHOTO")?.status ?? "") },
       { role: "ops", zh: "平台调度：验收摄影", en: "Ops: QA the photos", done: (s) => rank(s, "O-1001") >= 8 },
-      { role: "finance", zh: "财务：核对成本，生成 Xero 发票草稿并结算", en: "Finance: check costs, create the Xero draft invoice and settle", done: (s) => rank(s, "O-1001") >= 9 },
+      { role: "finance", zh: "财务：核对成本，生成 Xero 发票草稿并结算（供应商发票推送 Palace）", en: "Finance: check costs, create the Xero draft invoice and settle (supplier bills pushed to Palace)", done: (s) => rank(s, "O-1001") >= 9 },
     ],
   },
   {

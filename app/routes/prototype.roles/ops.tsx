@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 import {
   LABOUR_COST, LABOUR_RATE, SKUS, SUPPLIERS, TODAY, WEIGHTS, WEIGHT_LABEL,
-  candidateRanking, depsMet, prop, supplier, useStore, type Order, type WorkOrder,
+  blockReason, candidateRanking, depsMet, prop, supplier, useStore, type Order, type WorkOrder,
 } from "./store";
 import { AiCard, Badge, Btn, PhotoTiles, SourceBadge, nzd } from "./ui";
 
@@ -93,7 +93,7 @@ function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
         <div className="rounded border border-zinc-200 bg-white p-3">
           <div className="flex flex-wrap items-center gap-2"><b className="text-base">{tx(w.label)}</b><SourceBadge source={o.source} /><span className="text-zinc-500">{o.id} · {t("售价", "Price")} {nzd(w.amount)} · {t("标准工时", "Standard hours")} {SKUS[w.skuId].hours}h</span></div>
           <div className="text-zinc-600">{prop(o.propertyId).address}, {prop(o.propertyId).suburb} · {t("租客", "Tenant")} {tx(prop(o.propertyId).tenant)}</div>
-          {blocked && <div className="mt-1 text-amber-700">{t(`依赖：${w.dependsOn.join("、")} 完成后才能开工。可以先预约，服务商端会显示锁定。`, `Depends on ${w.dependsOn.join(", ")} finishing first. You can book now; the supplier app shows it as locked.`)}</div>}
+          {blocked && <div className="mt-1 text-amber-700">{tx(blockReason(o, w))}。{t("可以先预约，服务商端会显示锁定。", "You can book now; the supplier app shows it as locked.")}</div>}
         </div>
 
         {top && (

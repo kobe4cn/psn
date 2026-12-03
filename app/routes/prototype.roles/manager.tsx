@@ -2,6 +2,7 @@
 import { useState } from "react";
 import { useT } from "./i18n";
 import { SKUS, PROPERTIES, landlordOf, orderPhase, prop, useStore, type Order } from "./store";
+import { InspectionPanel, needsInspectionAction } from "./inspection";
 import { AiCard, Btn, PhaseBadge, QuoteTable, SourceBadge, Stat, WOBadge, nzd } from "./ui";
 
 type Tab = "inbox" | "portfolio" | "orders";
@@ -11,10 +12,11 @@ export function Manager() {
   const { t, tx } = useT();
   const [tab, setTab] = useState<Tab>("inbox");
   const inbox = state.orders.filter((o) => ["Demand", "Quoted", "PendingApproval"].includes(o.status));
+  const inspectTodo = state.orders.filter(needsInspectionAction);
   const active = state.orders.filter((o) => o.status === "Approved");
   const spend = state.orders.filter((o) => ["Approved", "Settled"].includes(o.status)).reduce((a, o) => a + (o.quote?.total ?? 0), 0);
   const TABS: [Tab, string, string, number][] = [
-    ["inbox", "需求收件箱", "Demand inbox", inbox.length],
+    ["inbox", "需求收件箱", "Demand inbox", inbox.length + inspectTodo.length],
     ["portfolio", "物业组合", "Portfolio", PROPERTIES.length],
     ["orders", "订单跟踪", "Order tracking", active.length],
   ];
@@ -48,7 +50,8 @@ export function Manager() {
         {tab === "inbox" && (
           <section className="space-y-4">
             <h2 className="text-lg font-semibold">{t("需求收件箱", "Demand inbox")}</h2>
-            {inbox.length === 0 && <div className="text-sm text-slate-500">{t("全部处理完了", "All clear")} 🎉</div>}
+            {inspectTodo.map((o) => <InspectionPanel key={o.id} o={o} />)}
+            {inbox.length === 0 && inspectTodo.length === 0 && <div className="text-sm text-slate-500">{t("全部处理完了", "All clear")} 🎉</div>}
             {inbox.map((o) => <InboxCard key={o.id} o={o} dispatch={dispatch} />)}
           </section>
         )}
@@ -91,6 +94,7 @@ export function Manager() {
                   <div className="flex shrink-0 items-center gap-2"><span className="text-sm tabular-nums">{nzd(o.quote?.total ?? 0)}</span><PhaseBadge phase={orderPhase(o)} /></div>
                 </div>
                 {o.rejectReason && <div className="mt-1 text-sm text-rose-600">{t("业主拒绝", "Landlord rejected")}：{tx(o.rejectReason)}</div>}
+                {o.inspection && <div className="mt-3"><InspectionPanel o={o} compact /></div>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {o.workOrders.map((w) => (
                     <div key={w.id} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs">

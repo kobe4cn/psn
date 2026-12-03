@@ -135,8 +135,8 @@ export function Overview({ go }: { go: (role: string) => void }) {
         <section>
           <h2 className="text-xl font-semibold">{t("一笔订单的生命周期", "Lifecycle of an order")} <span className="text-sm font-normal text-slate-500">（{t("数字为当前原型里处于该阶段的订单数", "numbers = orders currently in each stage")}）</span></h2>
           <p className="mt-1 text-sm text-slate-500">{t(
-            "订单 = 商业交易；工单 = 具体执行任务。一个 Rent Ready 订单会拆成清洁、草坪、维修评估、摄影 4 个工单，摄影依赖前两项完成。",
-            "Order = the commercial deal; work order = a concrete task. A Rent Ready order splits into 4 work orders (clean, lawn, maintenance check, photos); photos wait for the first two.",
+            "订单 = 商业交易；工单 = 具体执行任务。一个 Rent Ready 订单会拆成终检、清洁、草坪、维修评估、摄影 5 个工单：终检最先做，物业经理判定责任后其他工单才能开工，终检发现的问题追加为新的维修工单；摄影排在清洁和草坪之后。Palace 只提供退租日期，工单镜像、终检报告和供应商发票都写回 Palace。",
+            "Order = the commercial deal; work order = a concrete task. A Rent Ready order splits into 5 work orders: the final inspection goes first, the rest unlock after the manager decides liability, and inspection findings become extra repair work orders; photos come after cleaning and lawn. Palace only supplies the move-out date; work order mirrors, the inspection report and supplier bills are written back to Palace.",
           )}</p>
           <div className="mt-4 flex gap-2 overflow-x-auto pb-2">
             {FLOW.map((f, i) => (

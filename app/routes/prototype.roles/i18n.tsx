@@ -11,8 +11,21 @@ export const LangProvider = LangCtx.Provider;
 
 export const DICT: Record<string, string> = {
   // 品类
-  清洁: "Cleaning", 园艺: "Garden", 维修: "Repair", 摄影: "Photography",
+  检查: "Inspection", 清洁: "Cleaning", 园艺: "Garden", 维修: "Repair", 摄影: "Photography",
   // SKU
+  "退租终检（对照入住报告）": "Final inspection (vs move-in report)",
+  对照入住检查报告逐间检查: "Room-by-room check against the move-in report",
+  带时间戳的照片记录: "Timestamped photo record",
+  损坏与清洁问题清单: "List of damage and cleaning issues",
+  "钥匙、遥控器与水电表读数核对": "Keys, remotes and meter readings",
+  "责任判定（由物业经理决定）": "Liability decisions (made by the property manager)",
+  押金索赔与仲裁材料提交: "Bond claims and Tribunal filings",
+  对照入住报告逐间检查: "Check each room against the move-in report",
+  拍摄带时间戳照片: "Take timestamped photos",
+  记录损坏与清洁问题: "Record damage and cleaning issues",
+  钥匙与遥控器核对: "Check keys and remotes",
+  水电表读数: "Meter readings",
+  自营检查员: "In-house Inspector",
   两居室退租深度清洁: "2-bed end-of-tenancy deep clean",
   三居室退租深度清洁: "3-bed end-of-tenancy deep clean",
   草坪修剪及修边: "Lawn mowing & edging",
@@ -82,7 +95,7 @@ export const DICT: Record<string, string> = {
   // 权重
   价格: "Price", 质量: "Quality", 可用性: "Availability", 距离: "Distance", 准时: "On-time", 专业: "Expertise",
   // 物业
-  "退租 12-20 → 建议 Rent Ready": "Move-out 12-20 → suggest Rent Ready",
+  "退租 12-20 → 终检 + Rent Ready（01-05 前完工）": "Move-out 12-20 → final inspection + Rent Ready (done by 01-05)",
   "巡检异常：排水槽": "Inspection issue: gutters",
   "（空置）": "(vacant)",
   "Healthy Homes 合规复核 2027-01-15": "Healthy Homes compliance review 2027-01-15",
@@ -102,9 +115,9 @@ export const DICT: Record<string, string> = {
   财务: "Finance",
   // 种子订单
   "租客 12-20 退租，需要 Rent Ready": "Tenant moving out 12-20, needs Rent Ready",
-  "Palace 同步：租约 TEN-55821 结束日 2026-12-20，租客已提交退租通知。": "Synced from Palace: tenancy TEN-55821 ends 2026-12-20; tenant has given notice.",
-  "三居室退租，建议 Rent Ready 套餐：深度清洁 + 草坪 + 维修评估 + 摄影（摄影排在清洁和草坪之后）。预计 12-21~12-23 完成，可在 12-24 前上架。":
-    "3-bed move-out. Suggest the Rent Ready package: deep clean + lawn + maintenance assessment + photography (photos after cleaning and lawn). Est. done 12-21~12-23, listable before 12-24.",
+  "Palace 同步：租约 TEN-55821 终止日 2026-12-20（TenancyTerminationDate），新租约 2027-01-05 起租。": "Synced from Palace: tenancy TEN-55821 terminates 2026-12-20 (TenancyTerminationDate); next tenancy starts 2027-01-05.",
+  "三居室退租，建议 Rent Ready 套餐：先做退租终检（对照入住报告），物业经理判定责任后再清洁、草坪、维修评估，最后摄影。须在新租客 01-05 入住前完工。":
+    "3-bed move-out. Suggest the Rent Ready package: final inspection first (vs the move-in report), then cleaning, lawn and maintenance check once the manager decides liability, and photos last. Must finish before the new tenant moves in on 01-05.",
   "排水槽堵塞，外墙有溢水痕迹": "Blocked gutters, overflow stains on exterior wall",
   "11-28 例行巡检记录：后侧排水槽积叶，落水管下方外墙有水渍。附 3 张巡检照片。": "11-28 routine inspection: leaves in rear gutters, water stains on the wall under the downpipe. 3 inspection photos attached.",
   "空置房清洁 + 草坪": "Vacant clean + lawn",

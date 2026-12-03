@@ -13,7 +13,7 @@ export const PACKAGE_FEE = 57; // Rent Ready 协调与统一验收
 export const COORD_LABEL = "套餐协调与统一验收报告";
 
 // ---------- 主数据 ----------
-export type Category = "清洁" | "园艺" | "维修" | "摄影";
+export type Category = "检查" | "清洁" | "园艺" | "维修" | "摄影";
 
 export interface Sku {
   id: string;
@@ -28,6 +28,12 @@ export interface Sku {
 }
 
 export const SKUS: Record<string, Sku> = {
+  INSPECT: {
+    id: "INSPECT", name: "退租终检（对照入住报告）", category: "检查", price: 149, selfCost: 80, hours: 1.5,
+    includes: ["对照入住检查报告逐间检查", "带时间戳的照片记录", "损坏与清洁问题清单", "钥匙、遥控器与水电表读数核对"],
+    excludes: ["责任判定（由物业经理决定）", "押金索赔与仲裁材料提交"],
+    checklist: ["对照入住报告逐间检查", "拍摄带时间戳照片", "记录损坏与清洁问题", "钥匙与遥控器核对", "水电表读数"],
+  },
   "CLN-2BR": {
     id: "CLN-2BR", name: "两居室退租深度清洁", category: "清洁", price: 299, selfCost: 185, hours: 4,
     includes: ["厨房台面及烤箱除油", "卫浴除垢", "全屋吸尘拖地", "窗户内侧及窗轨", "橱柜内部"],
@@ -90,6 +96,7 @@ export const SUPPLIERS: Supplier[] = [
   { id: "S4", name: "自营维修 Ravi", worker: "Ravi Kumar", selfOp: true, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-08-01", credential: "通用维修（非持证电工/水管工）", rating: 4.6, scores: { price: 90, quality: 80, availability: 60, distance: 85, ontime: 90, expertise: 70 } },
   { id: "S5", name: "FixIt Handyman", worker: "Jake Moore", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2026-11-30", rating: 4.2, scores: { price: 95, quality: 70, availability: 95, distance: 85, ontime: 75, expertise: 65 } },
   { id: "S6", name: "Kiwi Plumbing", worker: "Sam Lee", selfOp: false, categories: ["维修"], areas: CENTRAL, insuranceUntil: "2027-05-20", credential: "持证水管工 (PGDB)", rating: 4.9, scores: { price: 68, quality: 92, availability: 80, distance: 75, ontime: 92, expertise: 96 } },
+  { id: "S9", name: "自营检查员", worker: "Hana Wright", selfOp: true, categories: ["检查"], areas: CENTRAL, insuranceUntil: "2027-09-30", rating: 4.8, scores: { price: 90, quality: 90, availability: 75, distance: 85, ontime: 95, expertise: 88 } },
   { id: "S7", name: "LensUp Photo", worker: "Ana Silva", selfOp: false, categories: ["摄影"], areas: CENTRAL, insuranceUntil: "2027-01-31", rating: 4.9, scores: { price: 80, quality: 92, availability: 75, distance: 85, ontime: 95, expertise: 90 } },
 ];
 
@@ -108,7 +115,7 @@ export interface Property {
   tenant: string; tenancyEnd?: string; lockbox: string; nextTrigger?: string;
 }
 export const PROPERTIES: Property[] = [
-  { id: "P1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 建议 Rent Ready" },
+  { id: "P1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 终检 + Rent Ready（01-05 前完工）" },
   { id: "P2", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180" },
   { id: "P3", address: "41 Lake Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L1", tenant: "Chen Wei", lockbox: "9034", nextTrigger: "巡检异常：排水槽" },
   { id: "P4", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512" },
@@ -145,6 +152,10 @@ export interface WorkOrder {
 
 export type Source = "Palace 退租事件" | "租客报修" | "巡检异常" | "人工创建";
 
+/** 终检发现的问题。责任由物业经理判定，平台只做客观记录 */
+export interface Finding { id: string; room: Txt; item: Txt; amount: number; cost: number; liability?: "tenant" | "owner" }
+export interface Inspection { keysReturned: boolean; findings: Finding[]; decided: boolean }
+
 export interface Order {
   id: string; propertyId: string; source: Source; title: Txt; description: string;
   urgent: boolean; status: OrderStatus; createdAt: string;
@@ -152,6 +163,7 @@ export interface Order {
   triage?: { category: Txt; risk: string; missing: string[] };
   needsManualQuote?: boolean;
   quote?: Quote; workOrders: WorkOrder[]; rejectReason?: string; invoice?: Txt;
+  inspection?: Inspection; palaceJob?: string;
 }
 
 export interface LogEntry { t: string; actor: Txt; text: Txt; orderId?: string }
@@ -186,12 +198,34 @@ export function makeQuote(lines: QuoteLine[], createdBy: string, version = 1, ex
 }
 
 export function rentReadySkus(bedrooms: 2 | 3) {
-  return [bedrooms === 3 ? "CLN-3BR" : "CLN-2BR", "LAWN", "MNT-CALL", "PHOTO"];
+  return ["INSPECT", bedrooms === 3 ? "CLN-3BR" : "CLN-2BR", "LAWN", "MNT-CALL", "PHOTO"];
+}
+
+/** 为什么还不能开工；返回 null 表示可以开工 */
+export function blockReason(o: Order, w: WorkOrder): Txt | null {
+  const ins = o.inspection;
+  if (ins && w.skuId === "INSPECT" && !ins.keysReturned) return ["等物业经理确认钥匙已收回、租客已搬离", "Waiting for the manager to confirm keys are back and the tenant has left"];
+  if (ins && w.skuId !== "INSPECT" && !ins.decided) {
+    const inspect = o.workOrders.find((x) => x.skuId === "INSPECT");
+    return inspect?.status === "Completed"
+      ? ["等物业经理逐项判定终检问题的责任", "Waiting for the manager to decide liability for each inspection finding"]
+      : ["等终检完成（终检必须先于清洁和维修，保留押金证据）", "Waiting for the final inspection (it must come before cleaning and repairs to keep bond evidence)"];
+  }
+  const pending = w.dependsOn.filter((d) => o.workOrders.find((x) => x.id === d)?.status !== "Completed");
+  if (pending.length) return [`前置工单（${pending.join("、")}）尚未验收`, `Earlier work orders (${pending.join(", ")}) haven't passed QA`];
+  return null;
 }
 
 export function depsMet(o: Order, w: WorkOrder) {
-  return w.dependsOn.every((d) => o.workOrders.find((x) => x.id === d)?.status === "Completed");
+  return blockReason(o, w) === null;
 }
+
+/** 演示用：终检发现的问题（模拟检查员录入） */
+const MOCK_FINDINGS: Omit<Finding, "id">[] = [
+  { room: ["客厅", "Lounge"], item: ["墙面 3 处钉孔及挂画胶痕，需补洞补漆", "3 nail holes and adhesive marks on wall; patch & paint"], amount: 180, cost: 95 },
+  { room: ["主卧", "Master bedroom"], item: ["地毯咖啡渍约 40cm，需局部蒸汽清洗", "~40 cm coffee stain on carpet; spot steam clean"], amount: 120, cost: 60 },
+  { room: ["浴室", "Bathroom"], item: ["排风扇不转（入住报告记录为正常）", "Extractor fan not working (noted working at move-in)"], amount: 95, cost: 55 },
+];
 
 export function candidateRanking(o: Order, w: WorkOrder) {
   const sku = SKUS[w.skuId];
@@ -254,8 +288,8 @@ function seed(): State {
   const orders: Order[] = [
     {
       id: "O-1001", propertyId: "P1", source: "Palace 退租事件", createdAt: "12-03 08:12", urgent: false, status: "Demand",
-      title: "租客 12-20 退租，需要 Rent Ready", description: "Palace 同步：租约 TEN-55821 结束日 2026-12-20，租客已提交退租通知。",
-      suggestion: { agent: "Demand Agent", skuIds: rr, packageFee: true, text: "三居室退租，建议 Rent Ready 套餐：深度清洁 + 草坪 + 维修评估 + 摄影（摄影排在清洁和草坪之后）。预计 12-21~12-23 完成，可在 12-24 前上架。" },
+      title: "租客 12-20 退租，需要 Rent Ready", description: "Palace 同步：租约 TEN-55821 终止日 2026-12-20（TenancyTerminationDate），新租约 2027-01-05 起租。",
+      suggestion: { agent: "Demand Agent", skuIds: rr, packageFee: true, text: "三居室退租，建议 Rent Ready 套餐：先做退租终检（对照入住报告），物业经理判定责任后再清洁、草坪、维修评估，最后摄影。须在新租客 01-05 入住前完工。" },
       workOrders: [],
     },
     {
@@ -347,6 +381,9 @@ export type Action =
   | { type: "QA_PASS"; orderId: string; woId: string }
   | { type: "QA_FAIL"; orderId: string; woId: string; reason: string }
   | { type: "SETTLE"; orderId: string }
+  | { type: "KEYS_RETURNED"; orderId: string }
+  | { type: "SET_LIABILITY"; orderId: string; findingId: string; liability: "tenant" | "owner" }
+  | { type: "CONFIRM_FINDINGS"; orderId: string }
   | { type: "RESET" };
 
 function stamp(clock: number) {
@@ -415,8 +452,46 @@ function reducer(state: State, a: Action): State {
         o.workOrders = q.lines.filter((l) => l.skuId).map((l, i) => wo(o.id, i + 1, l.skuId!, { amount: l.amount }));
         const photo = o.workOrders.find((x) => x.skuId === "PHOTO");
         if (photo) photo.dependsOn = o.workOrders.filter((x) => ["清洁", "园艺"].includes(SKUS[x.skuId].category)).map((x) => x.id);
+        const inspect = o.workOrders.find((x) => x.skuId === "INSPECT");
+        if (inspect) {
+          o.workOrders.filter((x) => x !== inspect).forEach((x) => x.dependsOn.unshift(inspect.id));
+          o.inspection = { keysReturned: false, findings: [], decided: false };
+        }
       }
       log(a.type === "MANAGER_APPROVE" ? "物业经理" : landlordActor(o.propertyId), [`批准报价 v${q.version}，拆分为 ${o.workOrders.length} 个工单`, `Approved quote v${q.version}; split into ${o.workOrders.length} work orders`], o.id);
+      o.palaceJob = `J${o.id.slice(2)}`;
+      log("Palace Connector", [`工单镜像已写入 Palace（v2InsertWorkOrder → Job ${o.palaceJob}），物业经理在 Palace 里也能看到进度`, `Work order mirrored to Palace (v2InsertWorkOrder → Job ${o.palaceJob}); managers can see progress in Palace too`], o.id);
+      break;
+    }
+    case "KEYS_RETURNED": {
+      if (!o?.inspection) break;
+      o.inspection.keysReturned = true;
+      o.workOrders.forEach((x) => (x.accessConfirmed = true));
+      log("物业经理", ["确认钥匙已收回、租客已搬离，终检可以开工", "Confirmed keys returned and tenant moved out; final inspection can start"], o.id);
+      break;
+    }
+    case "SET_LIABILITY": {
+      const f = o?.inspection?.findings.find((x) => x.id === a.findingId);
+      if (f) f.liability = a.liability;
+      s.clock -= 7;
+      break;
+    }
+    case "CONFIRM_FINDINGS": {
+      const ins = o?.inspection;
+      if (!o?.quote || !ins || ins.findings.some((f) => !f.liability)) break;
+      const tag = (f: Finding): Txt => {
+        const [rz, re] = typeof f.room === "string" ? [f.room, f.room] : f.room;
+        const [iz, ie] = typeof f.item === "string" ? [f.item, f.item] : f.item;
+        return f.liability === "tenant" ? [`【追加】${rz}：${iz}（租客承担）`, `[Added] ${re}: ${ie} (tenant)`] : [`【追加】${rz}：${iz}（业主承担）`, `[Added] ${re}: ${ie} (owner)`];
+      };
+      const extra = ins.findings.map((f) => ({ label: tag(f), amount: f.amount }));
+      o.quote = makeQuote([...o.quote.lines, ...extra], "物业经理 Lisa Park", o.quote.version + 1);
+      const n = o.workOrders.length;
+      ins.findings.forEach((f, i) => o.workOrders.push({ ...wo(o.id, n + i + 1, "REPAIR", { accessConfirmed: true }), label: f.item, amount: f.amount, estCost: f.cost }));
+      ins.decided = true;
+      const sum = (l: "tenant" | "owner") => ins.findings.filter((f) => f.liability === l).reduce((x, f) => x + f.amount, 0);
+      log("物业经理", [`判定终检问题责任：租客承担 $${sum("tenant")}、业主承担 $${sum("owner")}，确认报价 v${o.quote.version}，新增 ${ins.findings.length} 个维修工单`, `Decided liability: tenant $${sum("tenant")}, owner $${sum("owner")}; confirmed quote v${o.quote.version} with ${ins.findings.length} new repair work orders`], o.id);
+      if (sum("tenant") > 0) log("物业经理", ["租客承担部分按押金流程自行向租客追偿，平台不扣押金", "Tenant share is claimed by the manager through the bond process; the platform doesn't touch the bond"], o.id);
       break;
     }
     case "LANDLORD_REJECT":
@@ -474,6 +549,11 @@ function reducer(state: State, a: Action): State {
       if (!w) break;
       w.status = "Completed";
       log("平台质检", [`${w.id} 验收通过`, `${w.id} passed QA`], o!.id);
+      if (w.skuId === "INSPECT" && o!.inspection) {
+        o!.inspection.findings = MOCK_FINDINGS.map((f, i) => ({ ...f, id: `F${i + 1}` }));
+        log("Palace Connector", ["终检报告（对照入住报告、带时间戳照片）已写入 Palace 物业日志（v2InsertExternalFile）", "Final inspection report (vs move-in report, timestamped photos) written to the Palace property diary (v2InsertExternalFile)"], o!.id);
+        log("平台质检", [`终检发现 ${MOCK_FINDINGS.length} 项问题，等待物业经理判定责任`, `Inspection found ${MOCK_FINDINGS.length} issues; waiting for the manager to decide liability`], o!.id);
+      }
       break;
     case "QA_FAIL":
       if (!w) break;
@@ -488,6 +568,8 @@ function reducer(state: State, a: Action): State {
       const inv = `INV-${o.id.slice(2)}`;
       o.invoice = [`${inv}（Xero 草稿）`, `${inv} (Xero draft)`];
       log("财务", [`生成发票草稿 ${inv}，供应商账单已对账`, `Draft invoice ${inv} created; supplier bills reconciled`], o.id);
+      if (o.workOrders.some((x) => !supplier(x.supplierId)?.selfOp)) log("Palace Connector", ["第三方供应商发票已推送 Palace（v2PropertyDiaryInvoiceFileValidated），由物业公司从业主账户支付，平台不经手", "Third-party supplier bills pushed to Palace (v2PropertyDiaryInvoiceFileValidated); the agency pays from the owner's account, the platform never holds the money"], o.id);
+      if (o.palaceJob) log("Palace Connector", [`Palace 工单 ${o.palaceJob} 已更新为完成（v2UpdateWorkOrder）`, `Palace job ${o.palaceJob} marked complete (v2UpdateWorkOrder)`], o.id);
       break;
   }
   return s;

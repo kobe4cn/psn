@@ -1,7 +1,7 @@
 // PROTOTYPE — 服务商/现场人员：手机 PWA。接单、清单、拍照、提交、对账。
 import { useState } from "react";
 import { useT } from "./i18n";
-import { SKUS, SUPPLIERS, depsMet, prop, supplier, useStore, woEconomics, type Order, type WorkOrder } from "./store";
+import { SKUS, SUPPLIERS, blockReason, depsMet, prop, supplier, useStore, woEconomics, type Order, type WorkOrder } from "./store";
 import { Btn, PhoneFrame, PhotoTiles, WOBadge, nzd } from "./ui";
 
 export function Worker() {
@@ -70,7 +70,7 @@ function TaskCard({ o, w, onOpen }: { o: Order; w: WorkOrder; onOpen: () => void
       <div className="flex items-center justify-between"><b>{w.slot}</b><WOBadge status={w.status} /></div>
       <div className="mt-1">{tx(w.label)}</div>
       <div className="text-xs text-slate-500">{p.address}, {p.suburb} · {t("标准", "standard")} {SKUS[w.skuId].hours}h</div>
-      {!depsMet(o, w) && <div className="mt-1 text-xs text-amber-700">🔒 {t("需等清洁和草坪验收后才能开工", "Can start only after cleaning and lawn pass QA")}</div>}
+      {!depsMet(o, w) && <div className="mt-1 text-xs text-amber-700">🔒 {tx(blockReason(o, w))}</div>}
       {w.status === "Rework" && <div className="mt-1 text-xs text-orange-700">{t("返工原因", "Rework reason")}：{tx(w.qaNote)}</div>}
       <div className="mt-2 flex flex-wrap gap-2">
         {w.status === "Assigned" ? (
@@ -115,7 +115,7 @@ function TaskDetail({ o, w, back }: { o: Order; w: WorkOrder; back: () => void }
 
       {(w.status === "Scheduled" || w.status === "Rework") && (
         depsMet(o, w) ? <Btn kind="ok" disabled={!canStart} onClick={() => dispatch({ type: "WORKER_START", ...ids })}>{t("到场，开始工作", "On site, start work")}</Btn>
-          : <div className="rounded-lg bg-amber-50 p-3 text-amber-800">🔒 {t(`前置工单（${w.dependsOn.join("、")}）尚未验收，暂不能开工`, `Earlier work orders (${w.dependsOn.join(", ")}) haven't passed QA yet; can't start`)}</div>
+          : <div className="rounded-lg bg-amber-50 p-3 text-amber-800">🔒 {tx(blockReason(o, w))}，{t("暂不能开工", "can't start yet")}</div>
       )}
 
       <div>

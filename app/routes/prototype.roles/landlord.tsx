@@ -50,7 +50,7 @@ export function Landlord() {
                   `为什么需要你审批：金额 ${nzd(o.quote?.subtotal ?? 0)} 超过你授权物业经理自动审批的 ${nzd(me.authorityLimit)}。`,
                   `Why you're asked: ${nzd(o.quote?.subtotal ?? 0)} is above the ${nzd(me.authorityLimit)} your property manager can auto-approve.`,
                 )}
-                {o.quote && o.quote.lines.length > 2 && <> {t("批准后将按顺序安排清洁 → 草坪 → 维修评估 → 摄影，完成后可在授权渠道上架。", "Once approved: cleaning → lawn → maintenance check → photos, then it can be listed on authorised channels.")}</>}
+                {o.quote && o.quote.lines.length > 2 && <> {t("批准后先做退租终检（对照入住报告），物业经理判定责任后再清洁、草坪、维修评估，最后摄影，完成后可在授权渠道上架。终检发现的追加项目会生成新的报价版本。", "Once approved: a final inspection against the move-in report first; after the manager decides liability, cleaning, lawn and maintenance check, then photos, then it can be listed on authorised channels. Extra items from the inspection get a new quote version.")}</>}
               </p>
               {rejecting === o.id ? (
                 <div className="mt-3 flex flex-wrap gap-2">
@@ -84,7 +84,7 @@ export function Landlord() {
                       <span>{tx(w.label)}</span><WOBadge status={w.status} />
                     </div>
                     <div className="text-xs text-slate-500">
-                      {supplier(w.supplierId) ? <>{tx(supplier(w.supplierId)!.name)} · {w.slot}</> : w.dependsOn.length ? t("等待清洁和草坪完成后安排", "Booked after cleaning and lawn are done") : t("正在安排服务商", "Finding a supplier")}
+                      {supplier(w.supplierId) ? <>{tx(supplier(w.supplierId)!.name)} · {w.slot}</> : t("正在安排服务商", "Finding a supplier")}
                     </div>
                     {w.photos.before + w.photos.after > 0 && <div className="mt-2"><PhotoTiles before={w.photos.before} after={w.photos.after} size="h-12 w-12" /></div>}
                   </div>
