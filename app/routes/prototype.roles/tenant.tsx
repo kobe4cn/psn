@@ -1,7 +1,7 @@
 // PROTOTYPE — 租客：手机 PWA。报修、确认上门、看进度。
 import { useState } from "react";
 import { enOf, useT } from "./i18n";
-import { orderPhase, prop, supplier, useStore, PHASE_RANK, type Order } from "./store";
+import { agencyById, orderPhase, prop, supplier, useStore, PHASE_RANK, type Order } from "./store";
 import { Icon } from "./icons";
 import { AiCard, AppBar, Avatar, Btn, DeviceStage, MobileApp, PhoneFrame } from "./ui";
 
@@ -51,7 +51,7 @@ export function Tenant() {
       ]}
     >
       <PhoneFrame title={s("PSN 租客", "PSN Tenant")}>
-        <MobileApp bar={screen === "home" ? <AppBar title={p.address} sub={`${p.suburb} · ${s("物业经理", "Manager")} Lisa Park`} right={<Avatar name={ME.name} />} /> : <AppBar title={screen === "new" ? t("新报修", "New request") : screen === "done" ? t("已提交", "Submitted") : t("报修详情", "Request details")} back={() => setScreen("home")} />}>
+        <MobileApp bar={screen === "home" ? <AppBar title={p.address} sub={`${agencyById(state, p.agencyId).name} · ${s("物业经理", "Manager")} Lisa Park`} right={<Avatar name={ME.name} />} /> : <AppBar title={screen === "new" ? t("新报修", "New request") : screen === "done" ? t("已提交", "Submitted") : t("报修详情", "Request details")} back={() => setScreen("home")} />}>
         {screen === "home" && (
           <div className="space-y-4 p-4 text-slate-800">
             <button onClick={() => setScreen("new")} className="flex w-full items-center justify-center gap-2 rounded-xl bg-brand-600 py-4 text-base font-semibold text-white shadow-sm hover:bg-brand-700"><Icon name="camera" className="h-5 w-5" />{t("拍照报修", "Report a repair")}</button>

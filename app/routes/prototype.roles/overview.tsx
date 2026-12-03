@@ -50,6 +50,13 @@ export const ROLE_CARDS: { key: string; icon: IconName; name: B; device: B; who:
     value: ["逐单贡献利润、GMV 与平台收入分列、质量指标对照 Go/No-Go。", "Per-order contribution, GMV vs platform revenue split, quality metrics against Go/No-Go."],
     can: [["待结算 → Xero 发票草稿", "To settle → Xero draft invoice"], ["逐单利润明细", "Per-order profit"], ["质量指标 vs 门槛", "Quality vs gates"], ["单位经济测算器", "Unit economics calculator"]],
   },
+  {
+    key: "admin", icon: "settings", name: ["平台后台", "Platform admin"], device: ["桌面", "Desktop"],
+    who: ["平台管理员，负责接入和管理物业公司（租户）。", "Platform admins who onboard and manage agencies (tenants)."],
+    pain: ["每家物业公司的 Palace、Trade Me 账号不同；经理、业主、租客必须按公司隔离。", "Every agency has its own Palace and Trade Me accounts; managers, owners and tenants must be kept apart by agency."],
+    value: ["一处管理所有物业公司：各自的凭证、成员、策略和品牌，接入有清单，隔离可审计。", "One place for every agency: own credentials, members, policies and brand, a go-live checklist and auditable isolation."],
+    can: [["物业公司列表与接入清单", "Agency list & onboarding checklist"], ["按公司管理 Palace / Trade Me 凭证", "Per-agency Palace / Trade Me credentials"], ["成员、业主、租客", "Members, owners, tenants"], ["审批策略与品牌", "Approval policy & brand"], ["隔离规则与审计日志", "Isolation rules & audit log"]],
+  },
 ];
 
 const FLOW: { phase: Phase; who: B; note: B }[] = [
@@ -66,12 +73,12 @@ const FLOW: { phase: Phase; who: B; note: B }[] = [
 ];
 
 const INTEGRATIONS: { sys: B; pri: string; dir: B; where: B; risk: B }[] = [
-  { sys: ["MRI Palace", "MRI Palace"], pri: "P0 读 / P1 写", dir: ["读：物业、租约、退租、巡检事件；写：工单状态回写", "Read: properties, tenancies, move-outs, inspections. Write: job status write-back"], where: ["物业经理收件箱里的「Palace 退租事件」", "\"Palace move-out event\" in the manager inbox"], risk: ["API 能力、费用与写入范围需与 MRI 书面确认；先只读，写回走草稿 + 回查", "API scope, cost and write rights need written confirmation from MRI. Read-only first; write-back as draft + read-back check"] },
+  { sys: ["MRI Palace", "MRI Palace"], pri: "P0 读 / P1 写", dir: ["读：物业、租约、退租、巡检事件；写：工单状态回写", "Read: properties, tenancies, move-outs, inspections. Write: job status write-back"], where: ["物业经理收件箱里的「Palace 退租事件」", "\"Palace move-out event\" in the manager inbox"], risk: ["API 能力、费用与写入范围需与 MRI 书面确认；先只读，写回走草稿 + 回查。凭证按物业公司分别授权和保存", "API scope, cost and write rights need written confirmation from MRI. Read-only first; write-back as draft + read-back check. Credentials are authorised and stored per agency"] },
   { sys: ["Xero", "Xero"], pri: "P1", dir: ["写：发票草稿；读：付款状态、供应商账单", "Write: draft invoices. Read: payment status, supplier bills"], where: ["财务「生成 Xero 发票草稿」", "Finance \"Create Xero draft invoice\""], risk: ["幂等键防重复开票；退款人工审批", "Idempotency keys prevent duplicate invoices; refunds need human approval"] },
   { sys: ["支付网关", "Payment gateway"], pri: "P1", dir: ["读：付款回执", "Read: payment receipts"], where: ["（原型未展示）", "(not shown in prototype)"], risk: ["不托管资金，不默认向租客收费", "No holding of client funds; tenants not charged by default"] },
   { sys: ["地图 / 地理编码", "Maps / geocoding"], pri: "P0", dir: ["读：地址坐标、距离、路线", "Read: geocodes, distance, routes"], where: ["派单评分里的「距离」、现场导航", "\"Distance\" in dispatch scoring, on-site navigation"], risk: ["按调用量计费；P2 才做路线优化", "Billed per call; route optimisation only in P2"] },
   { sys: ["短信 / 邮件", "SMS / email"], pri: "P0", dir: ["写：通知、确认链接", "Write: notifications, confirmation links"], where: ["租客确认上门、业主审批链接", "Tenant visit confirmation, landlord approval link"], risk: ["隐私最小化，链接有时效", "Minimal personal data; links expire"] },
-  { sys: ["Trade Me Property", "Trade Me Property"], pri: "P2", dir: ["写：自有房源上架（摄影完成后）", "Write: list own properties (after photos)"], where: ["业主 Rent Ready 进度最后一步", "Last step of Rent Ready for the landlord"], risk: ["仅授权房源，不爬取第三方房源获客", "Authorised listings only; no scraping others' listings for leads"] },
+  { sys: ["Trade Me Property", "Trade Me Property"], pri: "P2", dir: ["写：自有房源上架（摄影完成后）", "Write: list own properties (after photos)"], where: ["业主 Rent Ready 进度最后一步", "Last step of Rent Ready for the landlord"], risk: ["仅授权房源，不爬取第三方房源获客。每家物业公司用自己的 Trade Me 账号 OAuth 授权", "Authorised listings only; no scraping others' listings for leads. Each agency authorises with its own Trade Me account (OAuth)"] },
 ];
 
 const AGENTS: { name: string; io: B; lvl: B; where: B }[] = [

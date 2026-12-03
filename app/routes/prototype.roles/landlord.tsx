@@ -1,7 +1,7 @@
 // PROTOTYPE — 房东/业主：窄屏网页（邮件/短信链接进入）。审批、看证据、看支出。
 import { useState } from "react";
 import { useT } from "./i18n";
-import { LANDLORDS, PROPERTIES, orderPhase, prop, supplier, useStore, PHASE_RANK } from "./store";
+import { LANDLORDS, PROPERTIES, agencyById, orderPhase, prop, supplier, useStore, PHASE_RANK } from "./store";
 import { Icon } from "./icons";
 import { AppBar, Avatar, Btn, DeviceStage, MobileApp, Notice, PhaseBadge, PhoneFrame, PhotoTiles, QuoteTable, SourceBadge, WOBadge, nzd } from "./ui";
 
@@ -18,6 +18,8 @@ export function Landlord() {
   const pending = mine.filter((o) => o.status === "PendingApproval");
   const progress = mine.filter((o) => ["Approved", "Settled"].includes(o.status));
   const spent = progress.reduce((a, o) => a + (o.quote?.total ?? 0), 0);
+  const agencies = [...new Set(myProps.map((p) => p.agencyId))].map((id) => agencyById(state, id));
+  const agOf = (propertyId: string) => agencyById(state, prop(propertyId).agencyId);
 
   const [tab, setTab] = useState<"approve" | "progress" | "settings">("approve");
   return (
@@ -28,7 +30,7 @@ export function Landlord() {
       controls={
         <label className="block text-xs text-slate-500">{t("以谁的身份查看", "View as")}
           <select value={lid} onChange={(e) => setLid(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800">
-            {LANDLORDS.map((l) => <option key={l.id} value={l.id}>{l.name}</option>)}
+            {LANDLORDS.map((l) => <option key={l.id} value={l.id}>{l.name} · {[...new Set(PROPERTIES.filter((p) => p.landlordId === l.id).map((p) => agencyById(state, p.agencyId).short))].join(" + ")}</option>)}
           </select>
         </label>
       }
@@ -41,7 +43,7 @@ export function Landlord() {
     >
       <PhoneFrame title="PSN Owner">
         <MobileApp
-          bar={<AppBar title={t(`你好，${me.name}`, `Hi ${me.name}`)} sub={t("业主中心", "Landlord portal")} right={<Avatar name={me.name} />} />}
+          bar={<AppBar title={t(`你好，${me.name}`, `Hi ${me.name}`)} sub={agencies.length > 1 ? t(`业主中心 · ${agencies.length} 家物业公司`, `Owner portal · ${agencies.length} agencies`) : `${s("业主中心", "Owner portal")} · ${agencies[0]?.name ?? ""}`} right={<Avatar name={me.name} />} />}
           tabs={[
             { key: "approve" as const, label: t("待审批", "Approvals"), icon: "checkCircle", count: pending.length },
             { key: "progress" as const, label: t("进度", "Progress"), icon: "clipboard" },
@@ -62,7 +64,7 @@ export function Landlord() {
           {pending.length === 0 && <div className="rounded-xl border border-slate-200 bg-white p-6 text-center text-sm text-slate-500"><Icon name="checkCircle" className="mx-auto mb-2 h-6 w-6 text-slate-300" />{t("暂无。", "Nothing right now.")}</div>}
           {pending.map((o) => (
             <div key={o.id} className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5">
-              <div className="flex items-center gap-2"><SourceBadge source={o.source} /><span className="font-mono text-xs text-slate-400">{o.id}</span></div>
+              <div className="flex items-center gap-2"><SourceBadge source={o.source} /><span className="font-mono text-xs text-slate-400">{o.id}</span><span className="ml-auto inline-flex items-center gap-1 text-[11px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: agOf(o.propertyId).brand }} />{agOf(o.propertyId).short}</span></div>
               <div className="mt-1.5 font-semibold text-slate-900">{prop(o.propertyId).address} · {tx(o.title)}</div>
               <p className="mb-3 text-sm text-slate-600">{tx(o.description)}</p>
               {o.quote && <QuoteTable quote={o.quote} />}
@@ -95,7 +97,7 @@ export function Landlord() {
           {[...progress].sort((a, b) => PHASE_RANK[orderPhase(a)] - PHASE_RANK[orderPhase(b)]).map((o) => (
             <div key={o.id} className="mb-3 rounded-xl border border-slate-200 bg-white p-3.5">
               <div className="flex items-start justify-between gap-2">
-                <div className="font-semibold text-slate-900">{prop(o.propertyId).address} · {tx(o.title)}</div>
+                <div className="min-w-0"><div className="font-semibold text-slate-900">{prop(o.propertyId).address} · {tx(o.title)}</div><div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: agOf(o.propertyId).brand }} />{t("物业公司", "Agency")} {agOf(o.propertyId).name}</div></div>
                 <PhaseBadge phase={orderPhase(o)} />
               </div>
               <div className="mt-3 space-y-3">

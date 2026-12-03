@@ -1,23 +1,43 @@
 // PROTOTYPE — 物业经理：手机网页为主（D3），另保留桌面版用于批量处理。需求收件箱、套餐报价、授权审批、物业组合。
 import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
-import { SKUS, PROPERTIES, landlordOf, orderPhase, prop, useStore, type Order } from "./store";
+import { SKUS, MANAGERS, PROPERTIES, agencyById, agencyOfOrder, landlordOf, orderPhase, prop, useStore, type Order, type State } from "./store";
 import { Icon } from "./icons";
 import { InspectionPanel, needsInspectionAction } from "./inspection";
 import { AiCard, AppBar, DeviceStage, DeviceToggle, MobileApp, PhoneFrame, Avatar, Badge, Btn, Card, Empty, Notice, PageHeader, PhaseBadge, QuoteTable, SourceBadge, Stat, TABLE, TD, TH, THEAD, TR, WOBadge, Workspace, nzd, type NavItem } from "./ui";
 
 type Tab = "inbox" | "portfolio" | "orders";
 
+/** 物业经理只看到自己公司的数据（多租户隔离） */
+type Me = { name: string; agencyId: string; agency: string };
+function scoped(state: State, me: Me) {
+  const orders = state.orders.filter((o) => agencyOfOrder(o) === me.agencyId);
+  const props = PROPERTIES.filter((p) => p.agencyId === me.agencyId);
+  return { orders, props };
+}
+
 export function Manager() {
+  const { state } = useStore();
   const [device, setDevice] = useState<"mobile" | "desktop">("mobile");
+  const [mid, setMid] = useState("M1");
   const { t } = useT();
-  if (device === "desktop") return <ManagerDesktop toggle={<DeviceToggle value={device} onChange={setDevice} />} />;
+  const m = MANAGERS.find((x) => x.id === mid)!;
+  const me: Me = { name: m.name, agencyId: m.agencyId, agency: agencyById(state, m.agencyId).name };
+  const who = (
+    <label className="block text-xs text-slate-500">{t("以谁的身份查看", "View as")}
+      <select value={mid} onChange={(e) => setMid(e.target.value)} className="mt-1 block w-full rounded-md border border-slate-300 bg-white px-2.5 py-2 text-sm text-slate-800">
+        {MANAGERS.map((x) => <option key={x.id} value={x.id}>{x.name} · {agencyById(state, x.agencyId).name}</option>)}
+      </select>
+      <span className="mt-1 block">{t("切换公司后只能看到那家公司的物业和订单", "Each agency only sees its own properties and orders")}</span>
+    </label>
+  );
+  if (device === "desktop") return <ManagerDesktop me={me} toggle={<div className="flex items-end gap-3"><div className="w-64">{who}</div><DeviceToggle value={device} onChange={setDevice} /></div>} />;
   return (
     <DeviceStage
       icon="clipboard"
       role={t("物业经理", "Property manager")}
-      context={t("Lisa Park · Harbour Property Mgmt。手机网页，Magic link 登录，不用装 App。", "Lisa Park · Harbour Property Mgmt. Mobile web with magic-link sign-in; no app to install.")}
-      controls={<DeviceToggle value={device} onChange={setDevice} />}
+      context={t(`${me.name} · ${me.agency}。手机网页，Magic link 登录，不用装 App。`, `${me.name} · ${me.agency}. Mobile web with magic-link sign-in; no app to install.`)}
+      controls={<div className="space-y-3">{who}<DeviceToggle value={device} onChange={setDevice} /></div>}
       points={[
         t("Palace 退租事件自动变成待办，按 AI 建议一键报价", "Palace move-outs become to-dos; quote from the AI suggestion in one tap"),
         t("授权额度内直接批准，超额推给业主", "Approve within the authority limit; escalate above it"),
@@ -25,13 +45,15 @@ export function Manager() {
         t("随时查看每个工单的进度", "Check every work order's progress anytime"),
       ]}
     >
-      <PhoneFrame title="PSN Manager"><ManagerMobile /></PhoneFrame>
+      <PhoneFrame title="PSN Manager"><ManagerMobile key={me.agencyId} me={me} /></PhoneFrame>
     </DeviceStage>
   );
 }
 
-function ManagerMobile() {
-  const { state, dispatch } = useStore();
+function ManagerMobile({ me }: { me: Me }) {
+  const { state: all, dispatch } = useStore();
+  const { orders, props: PROPS } = scoped(all, me);
+  const state = { orders };
   const { t, tx } = useT();
   const [tab, setTab] = useState<Tab>("inbox");
   const inbox = state.orders.filter((o) => ["Demand", "Quoted", "PendingApproval"].includes(o.status));
@@ -40,7 +62,7 @@ function ManagerMobile() {
   const title = { inbox: t("待办", "Inbox"), portfolio: t("物业", "Properties"), orders: t("订单", "Orders") }[tab];
   return (
     <MobileApp
-      bar={<AppBar title={title} sub="Lisa Park · Harbour Property Mgmt" right={<Avatar name="Lisa Park" />} />}
+      bar={<AppBar title={title} sub={`${me.name} · ${me.agency}`} right={<Avatar name={me.name} />} />}
       tabs={[
         { key: "inbox" as Tab, label: t("待办", "Inbox"), icon: "inbox", count: inbox.length + inspectTodo.length },
         { key: "portfolio" as Tab, label: t("物业", "Properties"), icon: "building" },
@@ -67,7 +89,7 @@ function ManagerMobile() {
       )}
       {tab === "portfolio" && (
         <ul className="divide-y divide-slate-100 bg-white">
-          {PROPERTIES.map((p) => {
+          {PROPS.map((p) => {
             const l = landlordOf(p.id);
             return (
               <li key={p.id} className="px-4 py-3">
@@ -103,8 +125,10 @@ function ManagerMobile() {
   );
 }
 
-function ManagerDesktop({ toggle }: { toggle: ReactNode }) {
-  const { state, dispatch } = useStore();
+function ManagerDesktop({ toggle, me }: { toggle: ReactNode; me: Me }) {
+  const { state: all, dispatch } = useStore();
+  const { orders, props: PROPS } = scoped(all, me);
+  const state = { orders };
   const { t, tx } = useT();
   const [tab, setTab] = useState<Tab>("inbox");
   const inbox = state.orders.filter((o) => ["Demand", "Quoted", "PendingApproval"].includes(o.status));
@@ -113,22 +137,22 @@ function ManagerDesktop({ toggle }: { toggle: ReactNode }) {
   const spend = state.orders.filter((o) => ["Approved", "Settled"].includes(o.status)).reduce((a, o) => a + (o.quote?.total ?? 0), 0);
   const items: NavItem<Tab>[] = [
     { key: "inbox", label: t("需求收件箱", "Demand inbox"), icon: "inbox", count: inbox.length + inspectTodo.length, alert: true },
-    { key: "portfolio", label: t("物业组合", "Portfolio"), icon: "building", count: PROPERTIES.length },
+    { key: "portfolio", label: t("物业组合", "Portfolio"), icon: "building", count: PROPS.length },
     { key: "orders", label: t("订单跟踪", "Order tracking"), icon: "clipboard", count: active.length },
   ];
 
   return (
     <Workspace
       title={t("物业工作台", "Manager workspace")}
-      subtitle="Harbour Property Mgmt"
+      subtitle={me.agency}
       items={items}
       current={tab}
       onChange={setTab}
       footer={
         <>
-          <div className="mb-2 flex items-center gap-2"><Avatar name="Lisa Park" className="h-7 w-7 text-[11px]" /><div><div className="font-medium text-slate-700">Lisa Park</div><div>{t("物业经理", "Property manager")}</div></div></div>
+          <div className="mb-2 flex items-center gap-2"><Avatar name={me.name} className="h-7 w-7 text-[11px]" /><div><div className="font-medium text-slate-700">{me.name}</div><div>{t("物业经理", "Property manager")}</div></div></div>
           <div className="space-y-1">
-            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("Palace 已同步 08:12", "Palace synced 08:12")}</div>
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t(`Palace 已同步 ${agencyById(all, me.agencyId).integrations.palace.lastSync?.slice(6) ?? "—"}`, `Palace synced ${agencyById(all, me.agencyId).integrations.palace.lastSync?.slice(6) ?? "—"}`)}</div>
             <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("租客报修 PWA", "Tenant repair PWA")}</div>
             <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("巡检记录", "Inspection records")}</div>
           </div>
@@ -163,7 +187,7 @@ function ManagerDesktop({ toggle }: { toggle: ReactNode }) {
                 <tr><th className={TH}>{t("物业", "Property")}</th><th className={TH}>{t("户型", "Beds")}</th><th className={TH}>{t("业主 / 授权额度", "Landlord / authority")}</th><th className={TH}>{t("租客", "Tenant")}</th><th className={TH}>{t("即将触发", "Upcoming trigger")}</th><th className={`${TH} text-right`}>{t("进行中", "Open")}</th></tr>
               </thead>
               <tbody>
-                {PROPERTIES.map((p) => {
+                {PROPS.map((p) => {
                   const l = landlordOf(p.id);
                   const n = state.orders.filter((o) => o.propertyId === p.id && !["Settled", "Rejected"].includes(o.status)).length;
                   return (

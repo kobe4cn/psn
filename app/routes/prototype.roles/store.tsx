@@ -108,26 +108,91 @@ export const LANDLORDS: Landlord[] = [
   { id: "L1", name: "Sarah Chen", authorityLimit: 300 },
   { id: "L2", name: "David Smith", authorityLimit: 500 },
   { id: "L3", name: "Mei Lin", authorityLimit: 300 },
+  { id: "L4", name: "Grace Liu", authorityLimit: 250 },
 ];
 
 export interface Property {
-  id: string; address: string; suburb: string; bedrooms: 2 | 3; landlordId: string;
+  id: string; agencyId: string; address: string; suburb: string; bedrooms: 2 | 3; landlordId: string;
   tenant: string; tenancyEnd?: string; lockbox: string; nextTrigger?: string;
 }
 export const PROPERTIES: Property[] = [
-  { id: "P1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 终检 + Rent Ready（01-05 前完工）" },
-  { id: "P2", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180" },
-  { id: "P3", address: "41 Lake Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L1", tenant: "Chen Wei", lockbox: "9034", nextTrigger: "巡检异常：排水槽" },
-  { id: "P4", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512" },
-  { id: "P5", address: "23 Richmond Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L2", tenant: "Olivia Brown", lockbox: "2209" },
-  { id: "P6", address: "9 Sandringham Road", suburb: "Sandringham", bedrooms: 3, landlordId: "L3", tenant: "（空置）", lockbox: "7765" },
-  { id: "P7", address: "3 Ash Street", suburb: "Grey Lynn", bedrooms: 2, landlordId: "L1", tenant: "Noah Williams", lockbox: "3321", nextTrigger: "Healthy Homes 合规复核 2027-01-15" },
-  { id: "P8", address: "18 Hurstmere Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L2", tenant: "Emma Taylor", tenancyEnd: "2027-01-31", lockbox: "6610", nextTrigger: "例行巡检 12-10" },
+  { id: "P1", agencyId: "A1", address: "12 Kauri Road", suburb: "Mt Eden", bedrooms: 3, landlordId: "L1", tenant: "Aroha Ngata", tenancyEnd: "2026-12-20", lockbox: "4721", nextTrigger: "退租 12-20 → 终检 + Rent Ready（01-05 前完工）" },
+  { id: "P2", agencyId: "A1", address: "5/88 Dominion Road", suburb: "Mt Eden", bedrooms: 2, landlordId: "L2", tenant: "James Wilson", lockbox: "1180" },
+  { id: "P3", agencyId: "A1", address: "41 Lake Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L1", tenant: "Chen Wei", lockbox: "9034", nextTrigger: "巡检异常：排水槽" },
+  { id: "P4", agencyId: "A1", address: "7 Owens Road", suburb: "Epsom", bedrooms: 2, landlordId: "L3", tenant: "（空置）", lockbox: "5512" },
+  { id: "P5", agencyId: "A1", address: "23 Richmond Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L2", tenant: "Olivia Brown", lockbox: "2209" },
+  { id: "P6", agencyId: "A1", address: "9 Sandringham Road", suburb: "Sandringham", bedrooms: 3, landlordId: "L3", tenant: "（空置）", lockbox: "7765" },
+  { id: "P7", agencyId: "A1", address: "3 Ash Street", suburb: "Grey Lynn", bedrooms: 2, landlordId: "L1", tenant: "Noah Williams", lockbox: "3321", nextTrigger: "Healthy Homes 合规复核 2027-01-15" },
+  { id: "P8", agencyId: "A1", address: "18 Hurstmere Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L2", tenant: "Emma Taylor", tenancyEnd: "2027-01-31", lockbox: "6610", nextTrigger: "例行巡检 12-10" },
+  // 第二家物业公司 Southern Cross Rentals 的物业。Mei Lin 在两家公司都有物业（跨租户身份）。
+  { id: "P9", agencyId: "A2", address: "14 Victoria Road", suburb: "Takapuna", bedrooms: 3, landlordId: "L4", tenant: "Liam Scott", lockbox: "8842", nextTrigger: "巡检异常：排水槽" },
+  { id: "P10", agencyId: "A2", address: "2/60 Lake Road", suburb: "Takapuna", bedrooms: 2, landlordId: "L4", tenant: "Sophie Martin", lockbox: "1907" },
+  { id: "P11", agencyId: "A2", address: "31 Ponsonby Road", suburb: "Ponsonby", bedrooms: 2, landlordId: "L3", tenant: "Ethan Clarke", tenancyEnd: "2027-02-28", lockbox: "4410" },
 ];
 
 export const prop = (id: string) => PROPERTIES.find((p) => p.id === id)!;
 export const supplier = (id?: string) => SUPPLIERS.find((s) => s.id === id);
 export const landlordOf = (propertyId: string) => LANDLORDS.find((l) => l.id === prop(propertyId).landlordId)!;
+
+// ---------- 多租户：物业公司 ----------
+// 平台的“租户”是物业公司。物业、业主关系、租客、物业经理、Palace / Trade Me 凭证都归属到某一家物业公司。
+export type IntegKind = "palace" | "trademe";
+export type IntegStatus = "connected" | "expiring" | "error" | "none" | "paused";
+export interface Integration {
+  status: IntegStatus; secretTail?: string; issued?: string; expires?: string;
+  lastSync?: string; events24h?: number; errors24h?: number; lastCheck?: string; lastError?: Txt;
+}
+export interface Member { name: string; role: "admin" | "manager"; props: number; lastSeen: string }
+export type AgencyStatus = "active" | "onboarding" | "suspended";
+export interface Agency {
+  id: string; name: string; short: string; region: string; status: AgencyStatus; since: string;
+  slug: string; brand: string; smsSender: string; defaultAuthority: number; emergencyAuto: number;
+  supplierPool: "all" | "preferred"; members: Member[]; integrations: Record<IntegKind, Integration>;
+}
+
+const AGENCY_SEED: Agency[] = [
+  {
+    id: "A1", name: "Harbour Property Mgmt", short: "Harbour", region: "Auckland Central", status: "active", since: "2026-10-15",
+    slug: "harbour", brand: "#0F766E", smsSender: "HarbourPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all",
+    members: [
+      { name: "Rachel Moore", role: "admin", props: 0, lastSeen: "12-02 17:40" },
+      { name: "Lisa Park", role: "manager", props: 8, lastSeen: "12-03 08:20" },
+      { name: "Tom Reid", role: "manager", props: 0, lastSeen: "11-30 16:05" },
+    ],
+    integrations: {
+      palace: { status: "connected", secretTail: "7F3A", issued: "2026-10-15", lastSync: "12-03 08:12", events24h: 14, errors24h: 0, lastCheck: "12-03 08:12" },
+      trademe: { status: "connected", secretTail: "K29D", issued: "2026-10-20", expires: "2027-10-20", lastSync: "12-02 21:00", events24h: 2, errors24h: 0, lastCheck: "12-02 21:00" },
+    },
+  },
+  {
+    id: "A2", name: "Southern Cross Rentals", short: "Southern Cross", region: "North Shore", status: "active", since: "2026-11-20",
+    slug: "southern-cross", brand: "#7C3AED", smsSender: "SXRentals", defaultAuthority: 250, emergencyAuto: 400, supplierPool: "preferred",
+    members: [
+      { name: "Ben Carter", role: "admin", props: 3, lastSeen: "12-03 07:55" },
+      { name: "Ana Fifita", role: "manager", props: 0, lastSeen: "12-01 10:12" },
+    ],
+    integrations: {
+      palace: { status: "connected", secretTail: "B81C", issued: "2026-11-20", lastSync: "12-03 08:05", events24h: 6, errors24h: 1, lastCheck: "12-03 08:05", lastError: ["12-03 03:00 一次 429 限流，已自动退避重试成功", "12-03 03:00 one 429 rate-limit, retried with back-off"] },
+      trademe: { status: "expiring", secretTail: "Q4M8", issued: "2025-12-09", expires: "2026-12-09", lastSync: "12-01 20:00", events24h: 0, errors24h: 0, lastCheck: "12-01 20:00" },
+    },
+  },
+  {
+    id: "A3", name: "Kowhai Realty", short: "Kowhai", region: "West Auckland", status: "onboarding", since: "2026-12-01",
+    slug: "kowhai", brand: "#B45309", smsSender: "KowhaiPM", defaultAuthority: 300, emergencyAuto: 500, supplierPool: "all",
+    members: [{ name: "Priya Shah", role: "admin", props: 0, lastSeen: "12-01 14:30" }],
+    integrations: { palace: { status: "none" }, trademe: { status: "none" } },
+  },
+];
+
+export const MANAGERS = [
+  { id: "M1", name: "Lisa Park", agencyId: "A1" },
+  { id: "M2", name: "Ben Carter", agencyId: "A2" },
+];
+
+export const agencyOfProp = (propertyId: string) => prop(propertyId).agencyId;
+export const agencyOfOrder = (o: { propertyId: string }) => prop(o.propertyId).agencyId;
+export const agencyById = (s: State, id: string) => s.agencies.find((a) => a.id === id)!;
+
 const landlordActor = (propertyId: string): Txt => [`业主 ${landlordOf(propertyId).name}`, `Landlord ${landlordOf(propertyId).name}`];
 
 // ---------- 交易数据 ----------
@@ -166,9 +231,9 @@ export interface Order {
   inspection?: Inspection; palaceJob?: string;
 }
 
-export interface LogEntry { t: string; actor: Txt; text: Txt; orderId?: string }
+export interface LogEntry { t: string; actor: Txt; text: Txt; orderId?: string; agencyId?: string }
 
-export interface State { orders: Order[]; log: LogEntry[]; clock: number; seq: number }
+export interface State { orders: Order[]; log: LogEntry[]; clock: number; seq: number; agencies: Agency[] }
 
 // ---------- 派生 ----------
 const PRE: OrderStatus[] = ["Demand", "Quoted", "PendingApproval", "Rejected", "Settled"];
@@ -331,9 +396,22 @@ function seed(): State {
         { ...wo("O-1006", 1, "REPAIR", { status: "Completed", supplierId: "S6", slot: "11-26 10:00", checklist: allDone("REPAIR"), photos: { before: 2, after: 2 }, hours: 1.5, materials: 38, accessConfirmed: true, onTime: true }), label: "厨房水龙头漏水维修", amount: repairQuote.subtotal, estCost: repairQuote.estCost! },
       ],
     },
+    // Southern Cross Rentals（A2）的订单：只有这家公司的经理、业主能看到；平台调度跨公司统一派单。
+    {
+      id: "O-2001", propertyId: "P9", source: "巡检异常", createdAt: "12-02 11:20", urgent: false, status: "PendingApproval",
+      title: ["排水槽积叶，雨天溢流", "Gutters full of leaves, overflowing in rain"], description: "12-01 例行巡检记录：前侧排水槽积叶。",
+      quote: makeQuote([{ label: SKUS.GUTTER.name, amount: 340, skuId: "GUTTER" }], "物业经理 Ben Carter"),
+      workOrders: [],
+    },
+    {
+      id: "O-2002", propertyId: "P10", source: "人工创建", createdAt: "12-02 09:30", urgent: false, status: "Approved",
+      title: ["草坪修剪", "Lawn mowing"], description: "业主要求每月一次。",
+      quote: makeQuote([{ label: SKUS.LAWN.name, amount: 55, skuId: "LAWN" }], "物业经理 Ben Carter"),
+      workOrders: [wo("O-2002", 1, "LAWN")],
+    },
   ];
   return {
-    orders, clock: 0, seq: 1007,
+    orders, clock: 0, seq: 1007, agencies: structuredClone(AGENCY_SEED),
     log: [
       { t: "12-03 08:12", actor: "Palace Connector", text: ["同步到 P1 退租事件，Demand Agent 生成套餐建议", "Synced P1 move-out event; Demand Agent drafted a package suggestion"], orderId: "O-1001" },
       { t: "12-02 15:40", actor: "物业经理 Lisa Park", text: ["O-1002 报价 $340 超出业主授权额度 $300，已提交业主审批", "O-1002 quote $340 exceeds landlord authority $300; sent for landlord approval"], orderId: "O-1002" },
@@ -384,7 +462,14 @@ export type Action =
   | { type: "KEYS_RETURNED"; orderId: string }
   | { type: "SET_LIABILITY"; orderId: string; findingId: string; liability: "tenant" | "owner" }
   | { type: "CONFIRM_FINDINGS"; orderId: string }
+  | { type: "INTEG_TEST"; agencyId: string; kind: IntegKind }
+  | { type: "INTEG_ROTATE"; agencyId: string; kind: IntegKind }
+  | { type: "INTEG_CONNECT"; agencyId: string; kind: IntegKind }
+  | { type: "INTEG_DISCONNECT"; agencyId: string; kind: IntegKind }
+  | { type: "AGENCY_STATUS"; agencyId: string; status: AgencyStatus }
   | { type: "RESET" };
+
+export const INTEG_NAME: Record<IntegKind, string> = { palace: "Palace", trademe: "Trade Me" };
 
 function stamp(clock: number) {
   const m = 9 * 60 + clock;
@@ -399,7 +484,55 @@ function reducer(state: State, a: Action): State {
   const o = "orderId" in a ? s.orders.find((x) => x.id === a.orderId) : undefined;
   const w = o && "woId" in a ? o.workOrders.find((x) => x.id === a.woId) : undefined;
 
+  const ag = "agencyId" in a ? s.agencies.find((x) => x.id === a.agencyId) : undefined;
+  const adminLog = (text: Txt) => s.log.unshift({ t: stamp(s.clock), actor: ["平台管理员", "Platform admin"], text, agencyId: ag?.id });
+  const tail = () => ((s.seq++ * 7919) % 1679616).toString(36).toUpperCase().padStart(4, "0");
+
   switch (a.type) {
+    case "INTEG_TEST": {
+      const it = ag?.integrations[a.kind];
+      if (!ag || !it || it.status === "none") break;
+      it.lastCheck = stamp(s.clock);
+      adminLog([`${ag.name}：${INTEG_NAME[a.kind]} 连接测试通过（用该公司自己的凭证调用，未读取明文）`, `${ag.name}: ${INTEG_NAME[a.kind]} connection test passed (using the agency's own credential; plaintext never shown)`]);
+      break;
+    }
+    case "INTEG_ROTATE": {
+      const it = ag?.integrations[a.kind];
+      if (!ag || !it) break;
+      Object.assign(it, { status: "connected", secretTail: tail(), issued: TODAY, lastCheck: stamp(s.clock), lastError: undefined, ...(a.kind === "trademe" ? { expires: "2027-12-03" } : {}) });
+      adminLog(a.kind === "trademe"
+        ? [`${ag.name}：Trade Me 已重新授权（OAuth），新令牌有效期一年`, `${ag.name}: Trade Me re-authorised (OAuth); new token valid for a year`]
+        : [`${ag.name}：Palace 凭证已轮换，新凭证写入密钥库，旧凭证 24 小时后失效`, `${ag.name}: Palace credential rotated; new one stored in the vault, old one revoked in 24 h`]);
+      break;
+    }
+    case "INTEG_CONNECT": {
+      const it = ag?.integrations[a.kind];
+      if (!ag || !it) break;
+      Object.assign(it, { status: "connected", secretTail: tail(), issued: TODAY, lastCheck: stamp(s.clock), lastSync: stamp(s.clock), events24h: 0, errors24h: 0, ...(a.kind === "trademe" ? { expires: "2027-12-03" } : {}) });
+      adminLog(a.kind === "palace"
+        ? [`${ag.name}：Palace 已连接，开始首次同步物业、业主、租约`, `${ag.name}: Palace connected; first sync of properties, owners and tenancies started`]
+        : [`${ag.name}：已通过该公司 Trade Me 账号完成 OAuth 授权`, `${ag.name}: authorised via the agency's own Trade Me account (OAuth)`]);
+      break;
+    }
+    case "INTEG_DISCONNECT": {
+      if (!ag) break;
+      ag.integrations[a.kind] = { status: "none" };
+      adminLog([`${ag.name}：${INTEG_NAME[a.kind]} 已断开，凭证已从密钥库删除`, `${ag.name}: ${INTEG_NAME[a.kind]} disconnected; credential deleted from the vault`]);
+      break;
+    }
+    case "AGENCY_STATUS": {
+      if (!ag) break;
+      ag.status = a.status;
+      (Object.keys(ag.integrations) as IntegKind[]).forEach((k) => {
+        const it = ag.integrations[k];
+        if (a.status === "suspended" && it.status !== "none") it.status = "paused";
+        if (a.status === "active" && it.status === "paused") it.status = "connected";
+      });
+      adminLog(a.status === "suspended"
+        ? [`${ag.name}：已暂停。同步停止、新订单不能提交，数据保留`, `${ag.name}: suspended. Sync stopped and new orders blocked; data kept`]
+        : [`${ag.name}：已启用`, `${ag.name}: activated`]);
+      break;
+    }
     case "SUBMIT_REPAIR": {
       const id = `O-${s.seq++}`;
       const safety = /电|燃气/.test(a.category);

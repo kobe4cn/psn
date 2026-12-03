@@ -108,6 +108,9 @@ export const DICT: Record<string, string> = {
   // 角色 / 操作人
   物业经理: "Property manager",
   "物业经理 Lisa Park": "Property manager Lisa Park",
+  "物业经理 Ben Carter": "Property manager Ben Carter",
+  "12-01 例行巡检记录：前侧排水槽积叶。": "12-01 routine inspection: front gutters full of leaves.",
+  "业主要求每月一次。": "Owner wants it monthly.",
   平台运营: "Platform ops",
   平台调度: "Platform dispatch",
   平台质检: "Platform QA",

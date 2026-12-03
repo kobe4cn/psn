@@ -1,7 +1,7 @@
 // PROTOTYPE — 服务商/现场人员：手机 PWA。接单、清单、拍照、提交、对账。
 import { useState } from "react";
 import { useT } from "./i18n";
-import { SKUS, SUPPLIERS, blockReason, depsMet, prop, supplier, useStore, woEconomics, type Order, type WorkOrder } from "./store";
+import { SKUS, SUPPLIERS, blockReason, depsMet, prop, supplier, useStore, woEconomics, type Order, type WorkOrder, agencyById } from "./store";
 import { Icon } from "./icons";
 import { AppBar, Avatar, Btn, DeviceStage, MobileApp, PhoneFrame, PhotoTiles, SupplierTypeBadge, WOBadge, nzd } from "./ui";
 
@@ -72,7 +72,7 @@ export function Worker() {
 }
 
 function TaskCard({ o, w, onOpen }: { o: Order; w: WorkOrder; onOpen: () => void }) {
-  const { dispatch } = useStore();
+  const { state, dispatch } = useStore();
   const { t, s, tx } = useT();
   const p = prop(o.propertyId);
   return (
@@ -80,6 +80,7 @@ function TaskCard({ o, w, onOpen }: { o: Order; w: WorkOrder; onOpen: () => void
       <div className="flex items-center justify-between gap-2"><span className="inline-flex items-center gap-1 text-xs font-medium text-slate-500"><Icon name="clock" className="h-3.5 w-3.5" />{w.slot}</span><WOBadge status={w.status} /></div>
       <div className="mt-1.5 font-medium text-slate-900">{tx(w.label)}</div>
       <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Icon name="pin" className="h-3.5 w-3.5" />{p.address}, {p.suburb} · {t("标准", "standard")} {SKUS[w.skuId].hours}h</div>
+      <div className="mt-0.5 flex items-center gap-1 text-[11px] text-slate-400"><span className="h-2 w-2 rounded-full" style={{ background: agencyById(state, p.agencyId).brand }} />{t("委托方", "Client")} {agencyById(state, p.agencyId).name}</div>
       {!depsMet(o, w) && <div className="mt-2 flex items-center gap-1.5 rounded-md bg-amber-50 px-2 py-1.5 text-xs text-amber-800"><Icon name="lock" className="h-3.5 w-3.5" />{tx(blockReason(o, w))}</div>}
       {w.status === "Rework" && <div className="mt-1 text-xs text-orange-700">{t("返工原因", "Rework reason")}：{tx(w.qaNote)}</div>}
       <div className="mt-2 flex flex-wrap gap-2">

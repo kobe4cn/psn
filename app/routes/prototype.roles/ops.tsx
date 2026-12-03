@@ -3,7 +3,7 @@ import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 import {
   LABOUR_COST, LABOUR_RATE, SKUS, SUPPLIERS, TODAY, WEIGHTS, WEIGHT_LABEL,
-  blockReason, candidateRanking, depsMet, prop, supplier, useStore, type Order, type WorkOrder,
+  agencyById, blockReason, candidateRanking, depsMet, prop, supplier, useStore, type Order, type WorkOrder,
 } from "./store";
 import { Icon } from "./icons";
 import { AiCard, Avatar, Badge, Btn, Card, Empty as EmptyBox, Notice, PageHeader, PhotoTiles, SourceBadge, SupplierTypeBadge, TABLE, TD, TH, THEAD, TR, Workspace, nzd, type NavItem } from "./ui";
@@ -41,7 +41,7 @@ export function Ops() {
   return (
     <Workspace
       title={t("运营调度台", "Ops console")}
-      subtitle={t("奥克兰中区", "Central Auckland")}
+      subtitle={t(`奥克兰 · 服务 ${state.agencies.filter((a) => a.status !== "onboarding").length} 家物业公司`, `Auckland · serving ${state.agencies.filter((a) => a.status !== "onboarding").length} agencies`)}
       items={items}
       current={tab}
       onChange={setTab}
@@ -55,6 +55,12 @@ export function Ops() {
       {tab === "suppliers" && <Suppliers />}
     </Workspace>
   );
+}
+
+function AgencyTag({ o }: { o: Order }) {
+  const { state } = useStore();
+  const a = agencyById(state, prop(o.propertyId).agencyId);
+  return <span className="inline-flex items-center gap-1 text-[11px] text-slate-500"><span className="h-2 w-2 rounded-full" style={{ background: a.brand }} />{a.short}</span>;
 }
 
 function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
@@ -85,7 +91,7 @@ function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
                 <button onClick={() => { setSel(w.id); setPick(null); setReason(""); }} className={`w-full border-l-2 px-3 py-2.5 text-left text-sm ${on ? "border-brand-600 bg-brand-50/60" : "border-transparent hover:bg-slate-50"}`}>
                   <div className="flex items-center justify-between gap-2"><span className="font-mono text-xs text-slate-400">{w.id}</span><span className="text-xs text-slate-500">{tx(SKUS[w.skuId].category)}</span></div>
                   <div className="mt-0.5 font-medium text-slate-900">{tx(w.label)}</div>
-                  <div className="text-xs text-slate-500">{prop(o.propertyId).address}, {prop(o.propertyId).suburb}</div>
+                  <div className="flex items-center justify-between gap-2 text-xs text-slate-500"><span>{prop(o.propertyId).address}, {prop(o.propertyId).suburb}</span><AgencyTag o={o} /></div>
                   <div className="mt-1 flex flex-wrap gap-1">
                     {!depsMet(o, w) && <Badge tone="amber"><Icon name="lock" className="h-3 w-3" />{t("前置未完成，可先排期", "Blocked; can book now")}</Badge>}
                     {o.urgent && <Badge tone="solidRed">{t("紧急", "Urgent")}</Badge>}
@@ -104,6 +110,7 @@ function Dispatch({ items }: { items: { o: Order; w: WorkOrder }[] }) {
             <span className="font-mono">{o.id}</span>
             <span className="inline-flex items-center gap-1"><Icon name="pin" className="h-3.5 w-3.5" />{prop(o.propertyId).address}, {prop(o.propertyId).suburb}</span>
             <span>{t("租客", "Tenant")} {tx(prop(o.propertyId).tenant)}</span>
+            <AgencyTag o={o} />
             <span>{t("售价", "Price")} <b className="font-medium text-slate-700">{nzd(w.amount)}</b></span>
             <span>{t("标准工时", "Standard hours")} {SKUS[w.skuId].hours}h</span>
           </div>

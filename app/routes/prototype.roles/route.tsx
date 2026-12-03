@@ -2,6 +2,7 @@
 // 问题：这个平台对每个角色长什么样、提供什么价值？所有角色共享一份内存状态，一笔订单可以跨角色走完。
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
+import { Admin } from "./admin";
 import { Finance } from "./finance";
 import { LangProvider, useT, type Lang } from "./i18n";
 import { Landlord } from "./landlord";
@@ -26,6 +27,7 @@ const ROLES: { key: string; zh: string; en: string; icon: IconName }[] = [
   { key: "ops", zh: "平台调度", en: "Ops", icon: "route" },
   { key: "worker", zh: "服务商", en: "Supplier", icon: "wrench" },
   { key: "finance", zh: "财务", en: "Finance", icon: "chart" },
+  { key: "admin", zh: "平台后台", en: "Admin", icon: "settings" },
 ];
 const LANGS: { key: Lang; label: string }[] = [{ key: "zh", label: "中" }, { key: "bi", label: "中/EN" }, { key: "en", label: "EN" }];
 
@@ -160,6 +162,7 @@ function Body({ lang }: { lang: Lang }) {
       {role === "ops" && <Ops />}
       {role === "worker" && <Worker />}
       {role === "finance" && <Finance />}
+      {role === "admin" && <Admin />}
 
       {panel ? <Panel kind={panel} close={() => setPanel(null)} go={go} setKind={setPanel} role={role} />
         : nextStep && (

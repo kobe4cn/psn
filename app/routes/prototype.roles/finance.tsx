@@ -1,7 +1,7 @@
 // PROTOTYPE — 财务/经营：结算、逐单利润、质量指标 vs Go/No-Go、单位经济测算。
 import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
-import { HISTORY, orderEconomics, orderPhase, prop, supplier, useStore } from "./store";
+import { HISTORY, agencyById, orderEconomics, orderPhase, prop, supplier, useStore } from "./store";
 import { Icon } from "./icons";
 import { Avatar, Badge, Btn, Card, Empty, PageHeader, Stat, SupplierTypeBadge, TABLE, TD, TH, THEAD, TR, Workspace, nzd, type NavItem } from "./ui";
 
@@ -74,7 +74,7 @@ export function Finance() {
             return (
               <Card key={o.id} className="mb-4" flush
                 title={<><span className="font-mono text-xs font-normal text-slate-400">{o.id}</span> {tx(o.title)}</>}
-                desc={prop(o.propertyId).address}
+                desc={`${prop(o.propertyId).address} · ${agencyById(state, prop(o.propertyId).agencyId).name}`}
                 actions={<Btn icon="receipt" onClick={() => dispatch({ type: "SETTLE", orderId: o.id })}>{t("生成 Xero 发票草稿并结算", "Create Xero draft invoice & settle")}</Btn>}>
                 <table className={TABLE}>
                   <thead className={THEAD}><tr><th className={TH}>{t("工单", "Work order")}</th><th className={TH}>{t("履约方", "Supplier")}</th><th className={`${TH} text-right`}>{t("售价", "Price")}</th><th className={`${TH} text-right`}>{t("直接成本", "Direct cost")}</th><th className={`${TH} text-right`}>{t("应付服务商", "Payable")}</th><th className={`${TH} text-right`}>{t("平台服务费", "Platform fee")}</th><th className={`${TH} text-right`}>{t("返工", "Rework")}</th></tr></thead>
