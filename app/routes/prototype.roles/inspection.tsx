@@ -3,12 +3,13 @@
 import type { ReactNode } from "react";
 import { useT } from "./i18n";
 import { landlordOf, prop, useStore, type Order } from "./store";
-import { Btn, WOBadge, nzd } from "./ui";
+import { Icon } from "./icons";
+import { Badge, Btn, WOBadge, nzd } from "./ui";
 
 export const needsInspectionAction = (o: Order) =>
   !!o.inspection && (!o.inspection.keysReturned || (o.inspection.findings.length > 0 && !o.inspection.decided));
 
-export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean }) {
+export function InspectionPanel({ o, compact, mobile }: { o: Order; compact?: boolean; mobile?: boolean }) {
   const { dispatch } = useStore();
   const { t, tx } = useT();
   const ins = o.inspection!;
@@ -25,29 +26,31 @@ export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean })
   ];
 
   return (
-    <div className={`rounded-xl border p-4 ${compact ? "border-slate-200 bg-slate-50" : "border-violet-200 bg-white ring-2 ring-violet-50"}`}>
+    <div className={`rounded-xl border ${mobile ? "p-3.5" : "p-4"} ${compact ? "border-slate-200 bg-slate-50" : "border-brand-200 bg-white shadow-[0_1px_2px_rgba(15,23,42,0.04)] ring-4 ring-brand-50"}`}>
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
-          <span className="rounded bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800">{t("退租终检", "Final inspection")}</span>
-          {!compact && <span className="ml-2 font-semibold">{p.address}, {p.suburb}</span>}
-          <span className="ml-2 text-xs text-slate-400">{o.id}{o.palaceJob ? ` · Palace Job ${o.palaceJob}` : ""}</span>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge tone="brand"><Icon name="clipboard" className="h-3 w-3" />{t("退租终检", "Final inspection")}</Badge>
+          {!compact && <span className="font-semibold text-slate-900">{p.address}, {p.suburb}</span>}
+          <span className="font-mono text-xs text-slate-400">{o.id}{o.palaceJob ? ` · Palace ${o.palaceJob}` : ""}</span>
         </div>
-        <div className="flex items-center gap-1 text-xs">
+        <ol className="flex items-center gap-1 text-xs">
           {steps.map(([done, label], i) => (
-            <span key={i} className={`rounded-full px-2 py-0.5 ${done ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-500"}`}>{done ? "✓" : i + 1} {label}</span>
+            <li key={i} className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 ${done ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-600/20" : "bg-slate-100 text-slate-500"}`}>
+              {done ? <Icon name="check" className="h-3 w-3" strokeWidth={3} /> : <span className="tabular-nums">{i + 1}</span>}{label}
+            </li>
           ))}
-        </div>
+        </ol>
       </div>
 
       {!ins.keysReturned && (
         <div className="mt-3 flex flex-wrap items-center gap-3 text-sm">
-          <span className="text-slate-600">
+          <span className="flex-1 text-slate-600">
             {t(
               `Palace 显示租客 ${p.tenancyEnd ?? ""} 搬离。钥匙收回后，终检才能开工；Palace 里没有这个信息，需要你确认。`,
               `Palace shows the tenant leaving on ${p.tenancyEnd ?? ""}. The inspection can only start once keys are back; Palace doesn't track this, so please confirm.`,
             )}
           </span>
-          <Btn kind="ok" onClick={() => dispatch({ type: "KEYS_RETURNED", orderId: o.id })}>{t("确认钥匙已收回、租客已搬离", "Confirm keys returned & tenant left")}</Btn>
+          <Btn kind="ok" icon="key" full={mobile} onClick={() => dispatch({ type: "KEYS_RETURNED", orderId: o.id })}>{t("确认钥匙已收回、租客已搬离", "Confirm keys returned & tenant left")}</Btn>
         </div>
       )}
 
@@ -68,8 +71,32 @@ export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean })
               )}
             </p>
           )}
+          {mobile ? (
+            <ul className="space-y-2">
+              {ins.findings.map((f) => (
+                <li key={f.id} className="rounded-lg border border-slate-200 bg-white p-3 text-sm">
+                  <div className="flex items-start justify-between gap-2">
+                    <div><div className="text-xs text-slate-500">{tx(f.room)}</div><div className="text-slate-800">{tx(f.item)}</div></div>
+                    <span className="font-medium tabular-nums">{nzd(f.amount)}</span>
+                  </div>
+                  {ins.decided ? (
+                    <div className="mt-1.5"><Badge tone={f.liability === "tenant" ? "amber" : "sky"}>{f.liability === "tenant" ? t("租客承担", "Tenant") : t("业主承担", "Owner")}</Badge></div>
+                  ) : (
+                    <div className="mt-2 grid grid-cols-2 gap-1.5">
+                      {(["tenant", "owner"] as const).map((l) => (
+                        <button key={l} onClick={() => dispatch({ type: "SET_LIABILITY", orderId: o.id, findingId: f.id, liability: l })}
+                          className={`rounded-md py-2 text-xs font-medium ${f.liability === l ? (l === "tenant" ? "bg-amber-600 text-white" : "bg-sky-600 text-white") : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
+                          {l === "tenant" ? t("租客承担", "Tenant") : t("业主（正常损耗）", "Owner (fair wear)")}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          ) : (
           <table className="w-full overflow-hidden rounded-lg border border-slate-200 bg-white text-sm">
-            <thead className="bg-slate-50 text-left text-xs text-slate-500">
+            <thead className="border-b border-slate-200 bg-slate-50 text-left text-xs text-slate-500">
               <tr><th className="px-3 py-2">{t("位置", "Room")}</th><th className="px-3 py-2">{t("问题", "Issue")}</th><th className="px-3 py-2 text-right">{t("修复报价", "Fix quote")}</th><th className="px-3 py-2">{t("由谁承担", "Who pays")}</th></tr>
             </thead>
             <tbody>
@@ -85,7 +112,7 @@ export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean })
                       <div className="flex gap-1">
                         {(["tenant", "owner"] as const).map((l) => (
                           <button key={l} onClick={() => dispatch({ type: "SET_LIABILITY", orderId: o.id, findingId: f.id, liability: l })}
-                            className={`rounded px-2 py-1 text-xs ${f.liability === l ? (l === "tenant" ? "bg-amber-600 text-white" : "bg-sky-600 text-white") : "bg-slate-100 hover:bg-slate-200"}`}>
+                            className={`rounded-md px-2 py-1 text-xs font-medium ${f.liability === l ? (l === "tenant" ? "bg-amber-600 text-white" : "bg-sky-600 text-white") : "bg-slate-100 text-slate-700 hover:bg-slate-200"}`}>
                             {l === "tenant" ? t("租客承担", "Tenant") : t("业主承担（正常损耗）", "Owner (fair wear)")}
                           </button>
                         ))}
@@ -96,6 +123,7 @@ export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean })
               ))}
             </tbody>
           </table>
+          )}
 
           <div className="mt-2 flex flex-wrap items-center gap-3 text-sm">
             <span>{t("租客承担", "Tenant")} <b className="tabular-nums">{nzd(sum("tenant"))}</b> · {t("业主承担", "Owner")} <b className="tabular-nums">{nzd(sum("owner"))}</b></span>
@@ -106,7 +134,7 @@ export function InspectionPanel({ o, compact }: { o: Order; compact?: boolean })
                     ? t(`业主承担部分在授权额度 ${nzd(limit)} 内，你可直接确认`, `Owner share is within the ${nzd(limit)} authority; you can confirm directly`)
                     : t(`业主承担部分超出授权额度 ${nzd(limit)}，正式版需业主审批`, `Owner share exceeds the ${nzd(limit)} authority; the real product would need landlord approval`)}
                 </span>
-                <Btn kind="ok" disabled={!allSet} onClick={() => dispatch({ type: "CONFIRM_FINDINGS", orderId: o.id })}>{t("确认责任并生成报价新版本", "Confirm & create new quote version")}</Btn>
+                <Btn kind="ok" icon="check" full={mobile} disabled={!allSet} onClick={() => dispatch({ type: "CONFIRM_FINDINGS", orderId: o.id })}>{t("确认责任并生成报价新版本", "Confirm & create new quote version")}</Btn>
               </>
             )}
           </div>

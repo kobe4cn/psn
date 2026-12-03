@@ -1,13 +1,109 @@
-// PROTOTYPE — 物业经理：桌面工作台。需求收件箱、套餐报价、授权审批、物业组合。
-import { useState } from "react";
+// PROTOTYPE — 物业经理：手机网页为主（D3），另保留桌面版用于批量处理。需求收件箱、套餐报价、授权审批、物业组合。
+import { useState, type ReactNode } from "react";
 import { useT } from "./i18n";
 import { SKUS, PROPERTIES, landlordOf, orderPhase, prop, useStore, type Order } from "./store";
+import { Icon } from "./icons";
 import { InspectionPanel, needsInspectionAction } from "./inspection";
-import { AiCard, Btn, PhaseBadge, QuoteTable, SourceBadge, Stat, WOBadge, nzd } from "./ui";
+import { AiCard, AppBar, DeviceStage, DeviceToggle, MobileApp, PhoneFrame, Avatar, Badge, Btn, Card, Empty, Notice, PageHeader, PhaseBadge, QuoteTable, SourceBadge, Stat, TABLE, TD, TH, THEAD, TR, WOBadge, Workspace, nzd, type NavItem } from "./ui";
 
 type Tab = "inbox" | "portfolio" | "orders";
 
 export function Manager() {
+  const [device, setDevice] = useState<"mobile" | "desktop">("mobile");
+  const { t } = useT();
+  if (device === "desktop") return <ManagerDesktop toggle={<DeviceToggle value={device} onChange={setDevice} />} />;
+  return (
+    <DeviceStage
+      icon="clipboard"
+      role={t("物业经理", "Property manager")}
+      context={t("Lisa Park · Harbour Property Mgmt。手机网页，Magic link 登录，不用装 App。", "Lisa Park · Harbour Property Mgmt. Mobile web with magic-link sign-in; no app to install.")}
+      controls={<DeviceToggle value={device} onChange={setDevice} />}
+      points={[
+        t("Palace 退租事件自动变成待办，按 AI 建议一键报价", "Palace move-outs become to-dos; quote from the AI suggestion in one tap"),
+        t("授权额度内直接批准，超额推给业主", "Approve within the authority limit; escalate above it"),
+        t("在现场确认钥匙收回、逐项判定终检责任", "Confirm keys and decide inspection liability on site"),
+        t("随时查看每个工单的进度", "Check every work order's progress anytime"),
+      ]}
+    >
+      <PhoneFrame title="PSN Manager"><ManagerMobile /></PhoneFrame>
+    </DeviceStage>
+  );
+}
+
+function ManagerMobile() {
+  const { state, dispatch } = useStore();
+  const { t, tx } = useT();
+  const [tab, setTab] = useState<Tab>("inbox");
+  const inbox = state.orders.filter((o) => ["Demand", "Quoted", "PendingApproval"].includes(o.status));
+  const inspectTodo = state.orders.filter(needsInspectionAction);
+  const tracked = state.orders.filter((o) => ["Approved", "Settled", "Rejected"].includes(o.status));
+  const title = { inbox: t("待办", "Inbox"), portfolio: t("物业", "Properties"), orders: t("订单", "Orders") }[tab];
+  return (
+    <MobileApp
+      bar={<AppBar title={title} sub="Lisa Park · Harbour Property Mgmt" right={<Avatar name="Lisa Park" />} />}
+      tabs={[
+        { key: "inbox" as Tab, label: t("待办", "Inbox"), icon: "inbox", count: inbox.length + inspectTodo.length },
+        { key: "portfolio" as Tab, label: t("物业", "Properties"), icon: "building" },
+        { key: "orders" as Tab, label: t("订单", "Orders"), icon: "clipboard" },
+      ]}
+      current={tab}
+      onChange={setTab}
+    >
+      {tab === "inbox" && (
+        <div className="space-y-3 p-3">
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              [state.orders.filter((o) => o.status === "Demand").length, t("待处理", "Open")],
+              [state.orders.filter((o) => o.status === "PendingApproval").length, t("待业主批", "With landlord")],
+              [state.orders.filter((o) => o.status === "Approved" && orderPhase(o) !== "Completed").length, t("执行中", "In progress")],
+            ].map(([n, l], i) => (
+              <div key={i} className="rounded-lg border border-slate-200 bg-white py-2"><div className="text-lg font-semibold tabular-nums text-slate-900">{n}</div><div className="text-[11px] text-slate-500">{l}</div></div>
+            ))}
+          </div>
+          {inspectTodo.map((o) => <InspectionPanel key={o.id} o={o} mobile />)}
+          {inbox.length === 0 && inspectTodo.length === 0 && <Empty text={t("全部处理完了", "All clear")} />}
+          {inbox.map((o) => <InboxCard key={o.id} o={o} dispatch={dispatch} mobile />)}
+        </div>
+      )}
+      {tab === "portfolio" && (
+        <ul className="divide-y divide-slate-100 bg-white">
+          {PROPERTIES.map((p) => {
+            const l = landlordOf(p.id);
+            return (
+              <li key={p.id} className="px-4 py-3">
+                <div className="flex items-start justify-between gap-2">
+                  <div><div className="font-medium text-slate-900">{p.address}</div><div className="text-xs text-slate-500">{p.suburb} · {t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)} · {l.name} ≤ {nzd(l.authorityLimit)}</div></div>
+                </div>
+                <div className="mt-1 text-xs text-slate-500">{tx(p.tenant)}{p.tenancyEnd && <> · {t("租约至", "Lease ends")} {p.tenancyEnd}</>}</div>
+                {p.nextTrigger && <div className="mt-1.5"><Badge tone="amber">{tx(p.nextTrigger)}</Badge></div>}
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      {tab === "orders" && (
+        <div className="space-y-3 p-3">
+          {tracked.map((o) => (
+            <div key={o.id} className="rounded-xl border border-slate-200 bg-white p-3">
+              <div className="flex items-start justify-between gap-2">
+                <div className="min-w-0"><div className="truncate font-medium text-slate-900">{tx(o.title)}</div><div className="text-xs text-slate-500">{prop(o.propertyId).address} · {nzd(o.quote?.total ?? 0)}</div></div>
+                <PhaseBadge phase={orderPhase(o)} />
+              </div>
+              {o.rejectReason && <div className="mt-2 text-xs text-rose-600">{t("业主拒绝", "Landlord rejected")}：{tx(o.rejectReason)}</div>}
+              {o.inspection && <div className="mt-2"><InspectionPanel o={o} compact mobile /></div>}
+              <ul className="mt-2 space-y-1.5">
+                {o.workOrders.map((w) => <li key={w.id} className="flex items-center justify-between gap-2 text-xs text-slate-600"><span className="truncate">{tx(w.label)}</span><WOBadge status={w.status} /></li>)}
+              </ul>
+            </div>
+          ))}
+          {!tracked.length && <Empty text={t("还没有下单的订单", "No orders yet")} />}
+        </div>
+      )}
+    </MobileApp>
+  );
+}
+
+function ManagerDesktop({ toggle }: { toggle: ReactNode }) {
   const { state, dispatch } = useStore();
   const { t, tx } = useT();
   const [tab, setTab] = useState<Tab>("inbox");
@@ -15,125 +111,131 @@ export function Manager() {
   const inspectTodo = state.orders.filter(needsInspectionAction);
   const active = state.orders.filter((o) => o.status === "Approved");
   const spend = state.orders.filter((o) => ["Approved", "Settled"].includes(o.status)).reduce((a, o) => a + (o.quote?.total ?? 0), 0);
-  const TABS: [Tab, string, string, number][] = [
-    ["inbox", "需求收件箱", "Demand inbox", inbox.length + inspectTodo.length],
-    ["portfolio", "物业组合", "Portfolio", PROPERTIES.length],
-    ["orders", "订单跟踪", "Order tracking", active.length],
+  const items: NavItem<Tab>[] = [
+    { key: "inbox", label: t("需求收件箱", "Demand inbox"), icon: "inbox", count: inbox.length + inspectTodo.length, alert: true },
+    { key: "portfolio", label: t("物业组合", "Portfolio"), icon: "building", count: PROPERTIES.length },
+    { key: "orders", label: t("订单跟踪", "Order tracking"), icon: "clipboard", count: active.length },
   ];
 
   return (
-    <div className="flex min-h-screen bg-slate-50 pb-24 text-slate-800">
-      <aside className="w-60 shrink-0 border-r border-slate-200 bg-white p-4">
-        <div className="mb-1 text-sm font-bold text-teal-700">PSN · {t("物业工作台", "Manager workspace")}</div>
-        <div className="mb-6 text-xs text-slate-500">Lisa Park · Harbour Property Mgmt</div>
-        {TABS.map(([k, zh, en, n]) => (
-          <button key={k} onClick={() => setTab(k)} className={`mb-1 flex w-full items-center justify-between gap-2 rounded-md px-3 py-2 text-left text-sm ${tab === k ? "bg-teal-50 font-medium text-teal-800" : "hover:bg-slate-50"}`}>
-            <span>{t(zh, en)}</span><span className="rounded-full bg-slate-100 px-2 text-xs">{n}</span>
-          </button>
-        ))}
-        <div className="mt-8 rounded-lg bg-slate-50 p-3 text-xs text-slate-500">
-          <div className="font-medium text-slate-700">{t("数据来源", "Data sources")}</div>
-          <div className="mt-1">● {t("Palace（只读）上次同步 08:12", "Palace (read-only), last sync 08:12")}</div>
-          <div>● {t("租客报修 PWA", "Tenant repair PWA")}</div>
-          <div>● {t("巡检记录", "Inspection records")}</div>
-        </div>
-      </aside>
+    <Workspace
+      title={t("物业工作台", "Manager workspace")}
+      subtitle="Harbour Property Mgmt"
+      items={items}
+      current={tab}
+      onChange={setTab}
+      footer={
+        <>
+          <div className="mb-2 flex items-center gap-2"><Avatar name="Lisa Park" className="h-7 w-7 text-[11px]" /><div><div className="font-medium text-slate-700">Lisa Park</div><div>{t("物业经理", "Property manager")}</div></div></div>
+          <div className="space-y-1">
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("Palace 已同步 08:12", "Palace synced 08:12")}</div>
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("租客报修 PWA", "Tenant repair PWA")}</div>
+            <div className="flex items-center gap-1.5"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />{t("巡检记录", "Inspection records")}</div>
+          </div>
+        </>
+      }
+    >
+      <div className="mb-4 flex justify-end">{toggle}</div>
+      <div className="mb-6 grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <Stat icon="inbox" label={t("待处理需求", "Open demands")} value={state.orders.filter((o) => o.status === "Demand").length} hint={t("含 Palace 事件与报修", "Palace events and repair requests")} />
+        <Stat icon="clock" label={t("等待业主审批", "Awaiting landlord")} value={state.orders.filter((o) => o.status === "PendingApproval").length} />
+        <Stat icon="wrench" label={t("执行中订单", "Orders in progress")} value={active.filter((o) => orderPhase(o) !== "Completed").length} />
+        <Stat icon="wallet" label={t("本月已批准服务（含 GST）", "Approved this month (incl. GST)")} value={nzd(spend)} />
+      </div>
 
-      <main className="flex-1 space-y-6 p-6">
-        <div className="grid grid-cols-4 gap-4">
-          <Stat label={t("待处理需求", "Open demands")} value={state.orders.filter((o) => o.status === "Demand").length} hint={t("含 Palace 事件与报修", "Palace events and repair requests")} />
-          <Stat label={t("等待业主审批", "Awaiting landlord")} value={state.orders.filter((o) => o.status === "PendingApproval").length} />
-          <Stat label={t("执行中订单", "Orders in progress")} value={active.filter((o) => orderPhase(o) !== "Completed").length} />
-          <Stat label={t("本月已批准服务（含 GST）", "Approved this month (incl. GST)")} value={nzd(spend)} />
-        </div>
-
-        {tab === "inbox" && (
-          <section className="space-y-4">
-            <h2 className="text-lg font-semibold">{t("需求收件箱", "Demand inbox")}</h2>
+      {tab === "inbox" && (
+        <>
+          <PageHeader title={t("需求收件箱", "Demand inbox")} desc={t("Palace 事件、租客报修和巡检异常汇总到这里，按 AI 建议报价，额度内直接批准。", "Palace events, tenant repairs and inspection issues land here. Quote from the AI suggestion and approve within your limit.")} />
+          <div className="space-y-4">
             {inspectTodo.map((o) => <InspectionPanel key={o.id} o={o} />)}
-            {inbox.length === 0 && inspectTodo.length === 0 && <div className="text-sm text-slate-500">{t("全部处理完了", "All clear")} 🎉</div>}
+            {inbox.length === 0 && inspectTodo.length === 0 && <Empty text={t("全部处理完了", "All clear")} />}
             {inbox.map((o) => <InboxCard key={o.id} o={o} dispatch={dispatch} />)}
-          </section>
-        )}
+          </div>
+        </>
+      )}
 
-        {tab === "portfolio" && (
-          <section>
-            <h2 className="mb-3 text-lg font-semibold">{t("物业组合 · 生命周期触发", "Portfolio · lifecycle triggers")}</h2>
-            <p className="mb-3 text-sm text-slate-500">{t("平台根据租约、巡检、合规到期主动发现服务需求，而不是等出问题再打电话。", "The platform spots service needs from tenancies, inspections and compliance dates, instead of waiting for a phone call when something breaks.")}</p>
-            <table className="w-full overflow-hidden rounded-xl border border-slate-200 bg-white text-sm">
-              <thead className="bg-slate-50 text-left text-xs text-slate-500">
-                <tr><th className="px-4 py-2">{t("物业", "Property")}</th><th className="px-4 py-2">{t("户型", "Beds")}</th><th className="px-4 py-2">{t("业主 / 授权额度", "Landlord / authority")}</th><th className="px-4 py-2">{t("租客", "Tenant")}</th><th className="px-4 py-2">{t("即将触发", "Upcoming trigger")}</th><th className="px-4 py-2">{t("进行中", "Open")}</th></tr>
+      {tab === "portfolio" && (
+        <>
+          <PageHeader title={t("物业组合", "Portfolio")} desc={t("平台根据租约、巡检、合规到期主动发现服务需求，而不是等出问题再打电话。", "The platform spots service needs from tenancies, inspections and compliance dates, instead of waiting for a phone call when something breaks.")} />
+          <Card flush>
+            <table className={TABLE}>
+              <thead className={THEAD}>
+                <tr><th className={TH}>{t("物业", "Property")}</th><th className={TH}>{t("户型", "Beds")}</th><th className={TH}>{t("业主 / 授权额度", "Landlord / authority")}</th><th className={TH}>{t("租客", "Tenant")}</th><th className={TH}>{t("即将触发", "Upcoming trigger")}</th><th className={`${TH} text-right`}>{t("进行中", "Open")}</th></tr>
               </thead>
               <tbody>
                 {PROPERTIES.map((p) => {
                   const l = landlordOf(p.id);
                   const n = state.orders.filter((o) => o.propertyId === p.id && !["Settled", "Rejected"].includes(o.status)).length;
                   return (
-                    <tr key={p.id} className="border-t border-slate-100">
-                      <td className="px-4 py-2"><div className="font-medium">{p.address}</div><div className="text-xs text-slate-500">{p.suburb}</div></td>
-                      <td className="px-4 py-2">{t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)}</td>
-                      <td className="px-4 py-2">{l.name} <span className="text-xs text-slate-500">≤{nzd(l.authorityLimit)}</span></td>
-                      <td className="px-4 py-2">{tx(p.tenant)}{p.tenancyEnd && <div className="text-xs text-slate-500">{t("租约至", "Lease ends")} {p.tenancyEnd}</div>}</td>
-                      <td className="px-4 py-2">{p.nextTrigger ? <span className="rounded bg-amber-50 px-2 py-0.5 text-xs text-amber-800">{tx(p.nextTrigger)}</span> : <span className="text-xs text-slate-400">—</span>}</td>
-                      <td className="px-4 py-2">{n || "—"}</td>
+                    <tr key={p.id} className={TR}>
+                      <td className={TD}><div className="font-medium text-slate-900">{p.address}</div><div className="text-xs text-slate-500">{p.suburb}</div></td>
+                      <td className={TD}>{t(`${p.bedrooms} 居`, `${p.bedrooms} bed`)}</td>
+                      <td className={TD}>{l.name} <div className="text-xs text-slate-500">≤ {nzd(l.authorityLimit)}</div></td>
+                      <td className={TD}>{tx(p.tenant)}{p.tenancyEnd && <div className="text-xs text-slate-500">{t("租约至", "Lease ends")} {p.tenancyEnd}</div>}</td>
+                      <td className={TD}>{p.nextTrigger ? <Badge tone="amber">{tx(p.nextTrigger)}</Badge> : <span className="text-xs text-slate-400">—</span>}</td>
+                      <td className={`${TD} text-right tabular-nums`}>{n || "—"}</td>
                     </tr>
                   );
                 })}
               </tbody>
             </table>
-          </section>
-        )}
+          </Card>
+        </>
+      )}
 
-        {tab === "orders" && (
-          <section className="space-y-3">
-            <h2 className="text-lg font-semibold">{t("订单跟踪", "Order tracking")}</h2>
+      {tab === "orders" && (
+        <>
+          <PageHeader title={t("订单跟踪", "Order tracking")} desc={t("已下单的订单和其中每个工单的执行状态。", "Ordered jobs and the status of each work order.")} />
+          <div className="space-y-3">
             {state.orders.filter((o) => ["Approved", "Settled", "Rejected"].includes(o.status)).map((o) => (
-              <div key={o.id} className="rounded-xl border border-slate-200 bg-white p-4">
+              <Card key={o.id}>
                 <div className="flex items-center justify-between gap-3">
-                  <div><span className="font-medium">{o.id}</span> · {prop(o.propertyId).address} · {tx(o.title)}</div>
-                  <div className="flex shrink-0 items-center gap-2"><span className="text-sm tabular-nums">{nzd(o.quote?.total ?? 0)}</span><PhaseBadge phase={orderPhase(o)} /></div>
+                  <div className="min-w-0"><span className="font-mono text-xs text-slate-400">{o.id}</span> <span className="font-medium text-slate-900">{prop(o.propertyId).address}</span> <span className="text-slate-500">· {tx(o.title)}</span></div>
+                  <div className="flex shrink-0 items-center gap-3"><span className="text-sm font-medium tabular-nums">{nzd(o.quote?.total ?? 0)}</span><PhaseBadge phase={orderPhase(o)} /></div>
                 </div>
-                {o.rejectReason && <div className="mt-1 text-sm text-rose-600">{t("业主拒绝", "Landlord rejected")}：{tx(o.rejectReason)}</div>}
+                {o.rejectReason && <div className="mt-2"><Notice tone="red" icon="xCircle">{t("业主拒绝", "Landlord rejected")}：{tx(o.rejectReason)}</Notice></div>}
                 {o.inspection && <div className="mt-3"><InspectionPanel o={o} compact /></div>}
                 <div className="mt-3 flex flex-wrap gap-2">
                   {o.workOrders.map((w) => (
-                    <div key={w.id} className="rounded-lg bg-slate-50 px-3 py-1.5 text-xs">
-                      <span className="mr-2">{tx(w.label)}</span><WOBadge status={w.status} />
+                    <div key={w.id} className="inline-flex items-center gap-2 rounded-md border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs text-slate-700">
+                      {tx(w.label)}<WOBadge status={w.status} />
                     </div>
                   ))}
                 </div>
-              </div>
+              </Card>
             ))}
-          </section>
-        )}
-      </main>
-    </div>
+          </div>
+        </>
+      )}
+    </Workspace>
   );
 }
 
-function InboxCard({ o, dispatch }: { o: Order; dispatch: ReturnType<typeof useStore>["dispatch"] }) {
+function InboxCard({ o, dispatch, mobile }: { o: Order; dispatch: ReturnType<typeof useStore>["dispatch"]; mobile?: boolean }) {
   const { t, tx, sx } = useT();
   const p = prop(o.propertyId);
   const l = landlordOf(o.propertyId);
   const within = o.quote && (o.quote.subtotal <= l.authorityLimit || o.urgent);
   return (
-    <div className={`rounded-xl border bg-white p-5 ${o.urgent ? "border-red-300 ring-2 ring-red-100" : "border-slate-200"}`}>
+    <div className={`rounded-xl border bg-white ${mobile ? "p-3.5" : "p-5"} shadow-[0_1px_2px_rgba(15,23,42,0.04)] ${o.urgent ? "border-rose-300 ring-4 ring-rose-50" : "border-slate-200"}`}>
       <div className="flex items-start justify-between gap-4">
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <SourceBadge source={o.source} />
-            {o.urgent && <span className="rounded bg-red-600 px-2 py-0.5 text-xs font-semibold text-white">{t("紧急", "Urgent")}</span>}
-            <span className="text-xs text-slate-400">{o.id} · {o.createdAt}</span>
+            {o.urgent && <Badge tone="solidRed">{t("紧急", "Urgent")}</Badge>}
+            <span className="font-mono text-xs text-slate-400">{o.id}</span><span className="text-xs text-slate-400">· {o.createdAt}</span>
+            {mobile && <PhaseBadge phase={orderPhase(o)} />}
           </div>
-          <div className="mt-1 text-base font-semibold">{p.address}, {p.suburb} — {tx(o.title)}</div>
-          <div className="text-sm text-slate-600">{tx(o.description)}</div>
+          <div className="mt-1.5 text-base font-semibold text-slate-900">{tx(o.title)}</div>
+          <div className="mt-0.5 flex items-center gap-1 text-xs text-slate-500"><Icon name="pin" className="h-3.5 w-3.5" />{p.address}, {p.suburb}</div>
+          <div className="mt-2 text-sm text-slate-600">{tx(o.description)}</div>
         </div>
-        <PhaseBadge phase={orderPhase(o)} />
+        {!mobile && <PhaseBadge phase={orderPhase(o)} />}
       </div>
 
-      <div className="mt-3 grid gap-3 lg:grid-cols-2">
+      <div className={`mt-4 grid gap-3 ${mobile ? "" : "lg:grid-cols-2"}`}>
         {o.suggestion && (
-          <AiCard agent={o.suggestion.agent} level="L2" actions={o.status === "Demand" && <Btn small onClick={() => dispatch({ type: "CREATE_QUOTE", orderId: o.id })}>{t("按建议生成报价", "Create quote from suggestion")}</Btn>}>
+          <AiCard agent={o.suggestion.agent} level="L2" actions={o.status === "Demand" && <Btn small icon="sparkles" onClick={() => dispatch({ type: "CREATE_QUOTE", orderId: o.id })}>{t("按建议生成报价", "Create quote from suggestion")}</Btn>}>
             {tx(o.suggestion.text)}
             <div className="mt-1 text-xs text-slate-500">{o.suggestion.skuIds.map((k) => `${sx(SKUS[k].name)} ${nzd(SKUS[k].price)}`).join(" · ")}</div>
           </AiCard>
@@ -145,17 +247,17 @@ function InboxCard({ o, dispatch }: { o: Order; dispatch: ReturnType<typeof useS
           </AiCard>
         )}
         {o.status === "Demand" && o.needsManualQuote && (
-          <div className="rounded-lg border border-dashed border-slate-300 p-3 text-sm text-slate-500">
-            {t("非标准维修，已转平台运营人工报价（需上门评估 + 人工 + 材料）。", "Non-standard repair, sent to platform ops for a manual quote (call-out + labour + materials).")}<br />
-            → {t("切到「平台调度 › 人工报价」处理。", "Switch to Platform dispatch › Manual quote.")}
-          </div>
+          <Notice tone="slate" icon="clock">
+            {t("非标准维修，已转平台运营人工报价（需上门评估 + 人工 + 材料）。", "Non-standard repair, sent to platform ops for a manual quote (call-out + labour + materials).")}
+            <div className="mt-1 text-xs text-slate-500">{t("切到「平台调度 › 人工报价」处理。", "Switch to Platform dispatch › Manual quote.")}</div>
+          </Notice>
         )}
         {o.quote && <QuoteTable quote={o.quote} />}
       </div>
 
       {o.status === "Quoted" && o.quote && (
-        <div className="mt-4 flex flex-wrap items-center gap-3 rounded-lg bg-slate-50 p-3 text-sm">
-          <span>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm">
+          <span className="flex-1">
             {t(
               <>审批规则：业主 <b>{l.name}</b> 授权你自动审批 ≤ {nzd(l.authorityLimit)}（不含 GST）。本单 {nzd(o.quote.subtotal)}</>,
               <>Approval rule: landlord <b>{l.name}</b> lets you auto-approve up to {nzd(l.authorityLimit)} (excl. GST). This order is {nzd(o.quote.subtotal)}</>,
@@ -164,11 +266,11 @@ function InboxCard({ o, dispatch }: { o: Order; dispatch: ReturnType<typeof useS
               ? <b className="text-emerald-700"> → {o.urgent ? t("紧急，你可直接批准", "urgent, you can approve directly") : t("在额度内，你可直接批准", "within your limit, you can approve directly")}</b>
               : <b className="text-amber-700"> → {t("超出额度，需业主审批", "over the limit, needs landlord approval")}</b>}
           </span>
-          {within ? <Btn kind="ok" onClick={() => dispatch({ type: "MANAGER_APPROVE", orderId: o.id })}>{t("批准并下单", "Approve & order")}</Btn>
-            : <Btn onClick={() => dispatch({ type: "SEND_APPROVAL", orderId: o.id })}>{t("提交业主审批（发送邮件/短信链接）", "Send to landlord (email / SMS link)")}</Btn>}
+          {within ? <Btn kind="ok" icon="check" full={mobile} onClick={() => dispatch({ type: "MANAGER_APPROVE", orderId: o.id })}>{t("批准并下单", "Approve & order")}</Btn>
+            : <Btn icon="send" full={mobile} onClick={() => dispatch({ type: "SEND_APPROVAL", orderId: o.id })}>{t("提交业主审批（发送邮件/短信链接）", "Send to landlord (email / SMS link)")}</Btn>}
         </div>
       )}
-      {o.status === "PendingApproval" && <div className="mt-3 text-sm text-amber-700">{t(`已发送给业主 ${l.name}，等待审批。报价 ${o.quote?.validUntil} 过期后不可下单。`, `Sent to landlord ${l.name}, awaiting approval. The quote can't be ordered after ${o.quote?.validUntil}.`)}</div>}
+      {o.status === "PendingApproval" && <div className="mt-4"><Notice tone="amber" icon="clock">{t(`已发送给业主 ${l.name}，等待审批。报价 ${o.quote?.validUntil} 过期后不可下单。`, `Sent to landlord ${l.name}, awaiting approval. The quote can't be ordered after ${o.quote?.validUntil}.`)}</Notice></div>}
     </div>
   );
 }
